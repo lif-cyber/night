@@ -75,7 +75,7 @@ struct SFPlayerView: View {
 
             // 声场
             ZStack {
-                SFSoundField(accent: palette.accentC, accent2: palette.accent2C,
+                SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
                              playing: engine.isPlaying, level: min(1, engine.progress + 0.35))
                     .frame(height: 330)
                 if engine.isLoading {
@@ -208,13 +208,16 @@ struct SFLyricView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 26) {
                         Color.clear.frame(height: 160)
-                        ForEach(Array(engine.lyricLines.enumerated()), id: \.element.id) { i, line in
+                        ForEach(0..<engine.lyricLines.count, id: \.self) { i in
+                            let line = engine.lyricLines[i]
                             let active = i == engine.lineIndex
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(line.text)
-                                    .font(SFType.serif(active ? 22 : 18, active ? .regular : .light))
-                                    .foregroundStyle(active ? palette.inkC : palette.ink2C.opacity(0.55))
-                                    .lineSpacing(5)
+                                SFKaraokeLine(text: line.text,
+                                              chars: line.chars,
+                                              lineStart: line.time,
+                                              active: active,
+                                              size: active ? 22 : 18,
+                                              palette: palette)
                                     .blur(radius: active ? 0 : 0.4)
                                 if let tr = line.translation, !tr.isEmpty {
                                     Text(tr)
@@ -293,9 +296,32 @@ struct SFQueueView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 10)
 
+                // 后面几片浮起来的玻璃
+                ZStack {
+                    ForEach(0..<3, id: \.self) { i in
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(palette.glassFill)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(palette.glassStroke, lineWidth: 0.5)
+                            )
+                            .frame(height: 54)
+                            .scaleEffect(1 - CGFloat(i) * 0.055)
+                            .offset(y: CGFloat(i) * -13)
+                            .rotation3DEffect(.degrees(7 + Double(i) * 2.5),
+                                              axis: (x: 1, y: 0, z: 0), perspective: 0.6)
+                            .opacity(1 - Double(i) * 0.26)
+                    }
+                }
+                .frame(height: 58)
+                .padding(.horizontal, 26)
+                .padding(.top, 4)
+                .allowsHitTesting(false)
+
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 8) {
-                        ForEach(Array(engine.queue.enumerated()), id: \.element.id) { i, song in
+                        ForEach(0..<engine.queue.count, id: \.self) { i in
+                            let song = engine.queue[i]
                             let active = i == engine.index
                             Button {
                                 engine.jump(to: i)

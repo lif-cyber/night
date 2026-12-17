@@ -39,7 +39,7 @@ struct SFHomeView: View {
 
                 // 今日声场
                 ZStack {
-                    SFSoundField(accent: palette.accentC, accent2: palette.accent2C,
+                    SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
                                  playing: engine.isPlaying, level: 0.55)
                         .frame(height: 300)
                     VStack(spacing: 10) {
@@ -105,7 +105,8 @@ struct SFHomeView: View {
                         }
                         .padding(.bottom, 10)
 
-                        ForEach(Array(lib.recent.prefix(6).enumerated()), id: \.element.id) { i, song in
+                        ForEach(0..<min(6, lib.recent.count), id: \.self) { i in
+                            let song = lib.recent[i]
                             SFSongLine(song: song, palette: palette, index: i) {
                                 engine.play(lib.recent, startAt: i)
                                 withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {

@@ -94,9 +94,6 @@ struct SFRoot: View {
                 }
             }
         }
-        .onChange(of: chrome.themeID) { _ in
-            SFChrome.shared.objectWillChange.send()
-        }
     }
 }
 
@@ -115,7 +112,8 @@ struct SFNavRow: View {
 
     var body: some View {
         HStack(spacing: 18) {
-            ForEach(items, id: \.0) { item in
+            ForEach(0..<items.count, id: \.self) { idx in
+                let item = items[idx]
                 let active = isActive(item.2)
                 Button {
                     withAnimation(.easeInOut(duration: 0.28)) { route = item.2 }
@@ -159,12 +157,11 @@ struct SFLaunchView: View {
             LinearGradient(colors: [palette.bgTop, palette.bgBottom],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea()
 
-            SFSoundField(accent: palette.accentC, accent2: palette.accent2C,
-                         playing: true, level: 0.5)
+            SFConverge(palette: palette)
                 .scaleEffect(grow)
-                .frame(width: 420, height: 420)
-                .blur(radius: 1)
-                .opacity(textIn ? 1 : 0.4)
+                .frame(width: 460, height: 460)
+                .blur(radius: 0.6)
+                .opacity(textIn ? 1 : 0.75)
 
             VStack(spacing: 18) {
                 Text("声 场")

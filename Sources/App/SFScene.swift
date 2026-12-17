@@ -165,7 +165,7 @@ struct SFCapsule: View {
         HStack(spacing: 12) {
             // 微缩声场
             ZStack {
-                SFSoundField(accent: palette.accentC, accent2: palette.accent2C,
+                SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
                              playing: engine.isPlaying, level: 0.6, showRing: false)
                     .frame(width: 38, height: 38)
                     .clipShape(Circle())

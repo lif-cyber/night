@@ -85,7 +85,8 @@ struct SFMeView: View {
                 // 音质
                 settingBlock(title: "音质", caption: "取不到会自动降级") {
                     HStack(spacing: 8) {
-                        ForEach(qualities, id: \.0) { q in
+                        ForEach(0..<qualities.count, id: \.self) { qi in
+                            let q = qualities[qi]
                             let on = lib.prefs.quality == q.0
                             Button {
                                 lib.prefs.quality = q.0
@@ -106,8 +107,10 @@ struct SFMeView: View {
 
                 // 音源
                 settingBlock(title: "音源", caption: "只影响搜索与取链，关了就不再问它") {
-                    FlowWrap(spacing: 8, lineSpacing: 8) {
-                        ForEach(sourceNames, id: \.0) { s in
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)],
+                              alignment: .leading, spacing: 8) {
+                        ForEach(0..<sourceNames.count, id: \.self) { si in
+                            let s = sourceNames[si]
                             let on = lib.prefs.enabledSources.contains(s.0)
                             Button {
                                 if on {

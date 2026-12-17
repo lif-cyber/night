@@ -140,7 +140,8 @@ struct SFSearchView: View {
                 if !lib.topSearchWords(10).isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("你最近找过").sfLabel(palette.ink2C, size: 9.5)
-                        FlowWrap(spacing: 8, lineSpacing: 8) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)],
+                                  alignment: .leading, spacing: 8) {
                             ForEach(lib.topSearchWords(10), id: \.self) { w in
                                 bubble(w)
                             }
@@ -150,7 +151,8 @@ struct SFSearchView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("也可以试试").sfLabel(palette.ink2C, size: 9.5)
-                    FlowWrap(spacing: 8, lineSpacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)],
+                              alignment: .leading, spacing: 8) {
                         ForEach(["深夜 爵士", "八九十年代 粤语", "钢琴 无人声", "雨天 民谣", "城市 电子"], id: \.self) { w in
                             bubble(w)
                         }
@@ -231,9 +233,10 @@ struct SFSearchView: View {
                     SFLine(palette: palette)
                 }
 
-                ForEach(Array(store.results.dropFirst().enumerated()), id: \.element.id) { i, song in
-                    SFSongLine(song: song, palette: palette, index: i + 1) {
-                        engine.play(store.results, startAt: i + 1)
+                ForEach(1..<max(1, store.results.count), id: \.self) { i in
+                    let song = store.results[i]
+                    SFSongLine(song: song, palette: palette, index: i) {
+                        engine.play(store.results, startAt: i)
                         withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
                             SFChrome.shared.playerOpen = true
                         }
@@ -243,44 +246,6 @@ struct SFSearchView: View {
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 140)
-        }
-    }
-}
-
-// MARK: - 简单流式布局（气泡换行）
-
-struct FlowWrap: Layout {
-    var spacing: CGFloat = 8
-    var lineSpacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxW = proposal.width ?? 320
-        var x: CGFloat = 0, y: CGFloat = 0, lineH: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x + s.width > maxW, x > 0 {
-                x = 0
-                y += lineH + lineSpacing
-                lineH = 0
-            }
-            x += s.width + spacing
-            lineH = max(lineH, s.height)
-        }
-        return CGSize(width: maxW, height: y + lineH)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, lineH: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x + s.width > bounds.maxX, x > bounds.minX {
-                x = bounds.minX
-                y += lineH + lineSpacing
-                lineH = 0
-            }
-            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
-            x += s.width + spacing
-            lineH = max(lineH, s.height)
         }
     }
 }
