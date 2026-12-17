@@ -77,13 +77,6 @@ struct SFRoot: View {
             }
             .allowsHitTesting(true)
 
-            // 歌单详情：从曲库推进来的一层，退出回到曲库
-            if case .playlist(let pid) = route {
-                SFPlaylistView(palette: p, route: $route, playlistID: pid)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-                    .zIndex(1)
-            }
-
             // 底部胶囊：全局唯一常驻控件
             VStack {
                 Spacer()
@@ -95,18 +88,28 @@ struct SFRoot: View {
             }
             .ignoresSafeArea(.keyboard)
 
+            // 歌单详情：一整层盖上来的页面
+            if case .playlist(let pid) = route {
+                ZStack {
+                    SFBackdrop(palette: p, energy: 0.35)
+                    SFPlaylistView(palette: p, route: $route, playlistID: pid)
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .zIndex(2)
+            }
+
             // 播放页
             if chrome.playerOpen {
                 SFPlayerView(palette: p)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .zIndex(2)
+                    .zIndex(3)
             }
 
             // 队列
             if chrome.queueOpen {
                 SFQueueView(palette: p)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .zIndex(3)
+                    .zIndex(4)
             }
 
             // 首启

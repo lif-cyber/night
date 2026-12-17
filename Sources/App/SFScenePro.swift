@@ -68,14 +68,14 @@ struct SFParticleSphere: View {
                     center: c, startRadius: 0, endRadius: R * 0.92))
 
         // ── 3 · 唱片轨道：两条同心的倾斜细环，先画在球后面，几乎只是一道呼吸
-        let tilt: Double = 0.20
+        let tilt: Double = 0.17
         for k in 0..<2 {
             let rr = R * (1.20 + 0.085 * Double(k))
             let rect = CGRect(x: c.x - rr, y: c.y - rr * tilt, width: rr * 2, height: rr * 2 * tilt)
             ctx.stroke(Path(ellipseIn: rect),
                        with: .linearGradient(
                         Gradient(colors: [accent.opacity(0.0),
-                                          Color.white.opacity(0.20 * Double(k == 0 ? 1 : 0.5) * fade),
+                                          Color.white.opacity(0.13 * Double(k == 0 ? 1 : 0.55) * fade),
                                           accent.opacity(0.0)]),
                         startPoint: CGPoint(x: rect.minX, y: rect.midY),
                         endPoint: CGPoint(x: rect.maxX, y: rect.midY)),
@@ -83,7 +83,7 @@ struct SFParticleSphere: View {
         }
 
         // ── 4 · 球面粒子：斐波那契分布，越靠前越亮越大；三层景深
-        let n = 620
+        let n = 900
         let spinA = t * 0.13 * spin
         let tiltA: Double = 0.40
         struct Dot { var p: CGPoint; var d: Double; var s: Double }
@@ -106,14 +106,14 @@ struct SFParticleSphere: View {
             let rr = R * cv * ripple
             let p = CGPoint(x: c.x + x * rr * persp, y: c.y + y2 * rr * persp)
             let depth = (z2 + 1) / 2
-            let sz = (0.45 + 1.55 * pow(depth, 2.4)) * (0.75 + 0.35 * persp)
+            let sz = (0.32 + 1.15 * pow(depth, 2.2)) * (0.75 + 0.35 * persp)
             dots.append(Dot(p: p, d: depth, s: sz))
         }
         dots.sort { $0.d < $1.d }
         for dot in dots {
             let d = dot.d
             let col = d > 0.52 ? accent : accent2
-            let alpha = (0.05 + 0.72 * pow(d, 2.0)) * fade
+            let alpha = (0.04 + 0.66 * pow(d, 1.9)) * fade
             let s = dot.s
             if d > 0.90 {
                 // 最前面那几十颗：给一点小小的光晕，像真的在发光

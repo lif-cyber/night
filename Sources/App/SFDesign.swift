@@ -201,7 +201,45 @@ struct SFLiquidProgress: View {
     }
 }
 
-/// 一颗小的「情绪球」：玻璃壳 + 里面一团缓慢转动的星云
+/// 一团光，不是一颗球。
+/// 设计稿里那几个入口不是玻璃弹珠：它没有硬边、没有高光点，
+/// 只是「一处分不清边界的亮」，中心偏亮、边缘化进背景，外面一圈极淡的轨道。
+struct SFNebula: View {
+    var a: Color
+    var b: Color
+    var size: CGFloat = 56
+    var strength: Double = 1
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [a.opacity(0.50 * strength),
+                                              b.opacity(0.26 * strength),
+                                              .clear],
+                                     center: UnitPoint(x: 0.40, y: 0.36),
+                                     startRadius: 0, endRadius: size * 0.66))
+                .frame(width: size * 1.5, height: size * 1.5)
+                .blur(radius: size * 0.10)
+            Circle()
+                .fill(RadialGradient(colors: [Color.white.opacity(0.42 * strength), .clear],
+                                     center: UnitPoint(x: 0.43, y: 0.37),
+                                     startRadius: 0, endRadius: size * 0.26))
+                .frame(width: size, height: size)
+                .blur(radius: size * 0.06)
+            Circle()
+                .strokeBorder(
+                    LinearGradient(colors: [Color.white.opacity(0.22 * strength),
+                                            Color.white.opacity(0.02),
+                                            a.opacity(0.18 * strength)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 0.5)
+                .frame(width: size * 0.98, height: size * 0.98)
+        }
+        .frame(width: size * 1.1, height: size * 1.1)
+    }
+}
+
+/// 一个情绪入口：一团光 + 一圈偏心的轨道 + 两个字
 struct SFMoodOrb: View {
     var title: String
     var sub: String
@@ -212,54 +250,33 @@ struct SFMoodOrb: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 ZStack {
-                    // 外辉
+                    SFNebula(a: a, b: b, size: 56, strength: 0.95)
+                    // 轨道弧：只有一小段，暗示「它在转」
                     Circle()
-                        .fill(RadialGradient(colors: [a.opacity(0.30), .clear],
-                                             center: .center, startRadius: 12, endRadius: 44))
-                        .frame(width: 86, height: 86)
-                        .blur(radius: 6)
-                    // 球体
-                    Circle()
-                        .fill(
-                            RadialGradient(colors: [b.opacity(0.55), a.opacity(0.30),
-                                                    Color.black.opacity(0.55)],
-                                           center: UnitPoint(x: 0.34, y: 0.28),
-                                           startRadius: 1, endRadius: 34)
-                        )
-                        .frame(width: 56, height: 56)
-                        .overlay(
-                            // 内部一团偏心的亮雾
-                            Circle()
-                                .fill(RadialGradient(colors: [Color.white.opacity(0.55), .clear],
-                                                     center: UnitPoint(x: 0.42, y: 0.34),
-                                                     startRadius: 0, endRadius: 15))
-                                .blur(radius: 3)
-                                .frame(width: 50, height: 50)
-                        )
-                        .overlay(
-                            Circle().strokeBorder(
-                                LinearGradient(colors: [Color.white.opacity(0.42),
-                                                        Color.white.opacity(0.03)],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                                lineWidth: 0.7)
-                        )
+                        .trim(from: 0.10, to: 0.42)
+                        .stroke(LinearGradient(colors: [Color.white.opacity(0.55), .clear],
+                                               startPoint: .leading, endPoint: .trailing),
+                                style: StrokeStyle(lineWidth: 0.6, lineCap: .round))
+                        .frame(width: 76, height: 76)
+                        .rotationEffect(.degrees(-24))
                 }
-                .frame(width: 56, height: 56)
+                .frame(width: 76, height: 76)
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(title)
-                        .font(SFType.serif(14))
-                        .tracking(1.6)
-                        .foregroundStyle(palette.inkC)
+                        .font(SFType.serif(14.5))
+                        .tracking(2.2)
+                        .foregroundStyle(palette.inkC.opacity(0.92))
                     Text(sub)
-                        .font(SFType.mono(7.5))
-                        .tracking(3.0)
-                        .foregroundStyle(palette.ink2C.opacity(0.6))
+                        .font(SFType.mono(7))
+                        .tracking(3.2)
+                        .foregroundStyle(palette.ink2C.opacity(0.5))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

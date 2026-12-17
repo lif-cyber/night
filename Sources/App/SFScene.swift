@@ -407,11 +407,16 @@ struct SFOrbit: View {
                                         center: p, startRadius: rad * 0.6, endRadius: halo))
                             ctx.fill(Path(ellipseIn: CGRect(x: p.x - rad, y: p.y - rad, width: rad * 2, height: rad * 2)),
                                      with: .radialGradient(
-                                        Gradient(colors: [item.a.opacity(0.62 * alpha),
-                                                          item.b.opacity(0.72 * alpha),
-                                                          Color.black.opacity(0.55 * alpha)]),
-                                        center: CGPoint(x: p.x - rad * 0.22, y: p.y - rad * 0.26),
-                                        startRadius: 0, endRadius: rad * 1.05))
+                                        Gradient(colors: [item.a.opacity(0.72 * alpha),
+                                                          item.b.opacity(0.52 * alpha),
+                                                          item.b.opacity(0.10 * alpha),
+                                                          .clear]),
+                                        center: CGPoint(x: p.x - rad * 0.18, y: p.y - rad * 0.22),
+                                        startRadius: 0, endRadius: rad * 1.12))
+                            // 外圈极细的边，只勾一个轮廓
+                            ctx.stroke(Path(ellipseIn: CGRect(x: p.x - rad * 0.99, y: p.y - rad * 0.99,
+                                                              width: rad * 1.98, height: rad * 1.98)),
+                                       with: .color(Color.white.opacity(0.10 * alpha)), lineWidth: 0.5)
                             // 唱片纹：三层，越外越淡
                             for g in 0..<3 {
                                 let gr = rad * (0.48 + 0.17 * Double(g))
@@ -453,7 +458,7 @@ struct SFOrbit: View {
             }
             .contentShape(Rectangle())
             .gesture(
-                DragGesture(minimumDistance: 2)
+                DragGesture(minimumDistance: 0)
                     .onChanged { v in
                         if !dragging { dragging = true; last = 0 }
                         let dx = Double(v.translation.width)
@@ -463,13 +468,16 @@ struct SFOrbit: View {
                     }
                     .onEnded { v in
                         dragging = false
+                        let moved = abs(v.translation.width) + abs(v.translation.height)
+                        if moved < 8 {
+                            // 没动就算点：直接进这张唱片
+                            onPick(current)
+                            return
+                        }
                         let inertia = Double(v.predictedEndTranslation.width - v.translation.width) * 0.0045
                         withAnimation(.easeOut(duration: 0.9)) { angle += inertia }
                     }
             )
-            .onTapGesture {
-                onPick(current)
-            }
         }
     }
 }

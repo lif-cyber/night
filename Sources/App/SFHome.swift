@@ -164,7 +164,7 @@ struct SFHomeView: View {
                         }
                     }
                     .padding(.horizontal, 22)
-                    .padding(.bottom, 120)
+                    .padding(.bottom, 150)
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("还没有听过什么").font(SFType.serif(16)).foregroundStyle(palette.inkC)
@@ -174,7 +174,7 @@ struct SFHomeView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 22)
-                    .padding(.bottom, 120)
+                    .padding(.bottom, 150)
                 }
             }
         }

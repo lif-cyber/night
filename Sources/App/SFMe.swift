@@ -60,31 +60,14 @@ struct SFMeView: View {
                                 } label: {
                                     VStack(spacing: 9) {
                                         ZStack {
-                                            // 外辉：选中才亮
-                                            Circle()
-                                                .fill(RadialGradient(colors: [t.accentC.opacity(chrome.themeID == t.id ? 0.45 : 0.14), .clear],
-                                                                     center: .center, startRadius: 8, endRadius: 30))
-                                                .frame(width: 62, height: 62)
-                                                .blur(radius: 5)
-                                            // 球体：中心偏亮的星云，不是一块平涂
-                                            Circle()
-                                                .fill(RadialGradient(colors: [t.accentC.opacity(0.85),
-                                                                              t.accent2C.opacity(0.45),
-                                                                              Color.black.opacity(0.72)],
-                                                                     center: UnitPoint(x: 0.34, y: 0.30),
-                                                                     startRadius: 1, endRadius: 26))
-                                                .frame(width: 40, height: 40)
-                                                .overlay(
-                                                    Circle().strokeBorder(
-                                                        LinearGradient(colors: [Color.white.opacity(0.45),
-                                                                                Color.white.opacity(0.04)],
-                                                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                                                        lineWidth: 0.6)
-                                                )
+                                            SFNebula(a: t.accentC, b: t.accent2C,
+                                                     size: 42,
+                                                     strength: chrome.themeID == t.id ? 1.0 : 0.68)
                                             if chrome.themeID == t.id {
-                                                Circle().strokeBorder(t.accentC.opacity(0.75), lineWidth: 0.6)
-                                                    .frame(width: 50, height: 50)
-                                                    .shadow(color: t.accentC.opacity(0.6), radius: 6)
+                                                Circle()
+                                                    .strokeBorder(t.accentC.opacity(0.7), lineWidth: 0.6)
+                                                    .frame(width: 52, height: 52)
+                                                    .shadow(color: t.accentC.opacity(0.55), radius: 7)
                                             }
                                         }
                                         .frame(width: 56, height: 56)
