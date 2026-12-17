@@ -1,0 +1,47 @@
+name: build-ipa
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick Xcode 26
+        run: |
+          ls /Applications | grep Xcode
+          for v in Xcode_26.6.app Xcode_26.5.app Xcode_26.4.app Xcode_26.3.app Xcode_26.2.app Xcode_26.1.app Xcode_26.0.app; do
+            if [ -d "/Applications/$v" ]; then sudo xcode-select -s "/Applications/$v"; break; fi
+          done
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build unsigned app
+        run: |
+          xcodegen generate
+          xcodebuild -project Soundfield.xcodeproj -scheme Soundfield \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package IPA
+        run: |
+          VER=$(grep -m1 'MARKETING_VERSION' project.yml | cut -d'"' -f2)
+          echo "VER=$VER" >> $GITHUB_ENV
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Soundfield.app out/Payload/
+          cd out && zip -qry "Soundfield-${VER}-unsigned.ipa" Payload
+          ls -lh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Soundfield-${{ env.VER }}-unsigned
+          path: out/Soundfield-${{ env.VER }}-unsigned.ipa
