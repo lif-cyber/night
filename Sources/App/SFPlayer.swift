@@ -8,6 +8,11 @@ struct SFPlayerView: View {
     @State private var dragY: CGFloat = 0
     @State private var showControls = false
 
+    private var sleepLabel: String {
+        guard engine.sleepDeadline != nil else { return "定时" }
+        return "定时中"
+    }
+
     private var rateText: String {
         let r = engine.rate
         let t = r == r.rounded() ? String(format: "%.1f", r) : String(format: "%.2f", r)
@@ -114,13 +119,14 @@ struct SFPlayerView: View {
 
             VStack(spacing: 6) {
                 Text(engine.current?.name ?? "还没有在放")
-                    .font(SFType.serif(28))
+                    .font(SFType.serif(27))
+                    .tracking(2.0)
                     .foregroundStyle(palette.inkC)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                 Text(engine.current?.artist ?? "—")
-                    .font(SFType.sans(11))
-                    .tracking(2)
+                    .font(SFType.sans(10.5, .ultraLight))
+                    .tracking(2.6)
                     .foregroundStyle(palette.ink2C)
                     .lineLimit(1)
             }
@@ -173,61 +179,76 @@ struct SFPlayerView: View {
             }
             .padding(.top, 26)
 
-            // 底栏信息
-            HStack(spacing: 18) {
+            // 底栏：三件可点的东西 + 一个不可点的模式。不加框，只有细字
+            HStack(spacing: 0) {
                 if let song = engine.current {
                     let fav = Library.shared.isFavorite(song)
                     Button {
                         _ = Library.shared.toggleFavorite(song)
                         SFHaptic.tap()
                     } label: {
-                        HStack(spacing: 5) {
+                        VStack(spacing: 5) {
                             Image(systemName: fav ? "heart.fill" : "heart")
-                                .font(.system(size: 10, weight: .light))
+                                .font(.system(size: 12, weight: .ultraLight))
+                                .foregroundStyle(fav ? palette.accentC : palette.ink2C)
                             Text(fav ? "已收藏" : "收藏")
-                                .sfLabel(fav ? palette.accentC : palette.ink2C, size: 9)
+                                .font(SFType.sans(9, .ultraLight))
+                                .tracking(1.6)
+                                .foregroundStyle(fav ? palette.accentC : palette.ink2C.opacity(0.8))
                         }
                     }
                     .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
                 }
-                Text(engine.mode.label)
-                    .sfLabel(palette.ink2C, size: 9)
-                if !engine.currentFormat.isEmpty {
-                    Text(engine.currentFormat.uppercased())
-                        .sfLabel(palette.accentC.opacity(0.85), size: 9)
-                }
-                Button {
-                    showControls = true
-                } label: {
-                    HStack(spacing: 5) {
+
+                Button { showControls = true } label: {
+                    VStack(spacing: 5) {
                         Image(systemName: "moon.zzz")
-                            .font(.system(size: 9.5, weight: .light))
-                        Text(engine.sleepDeadline == nil ? "定时" : "定时中")
-                            .sfLabel(engine.sleepDeadline == nil ? palette.ink2C : palette.accentC, size: 9)
+                            .font(.system(size: 12, weight: .ultraLight))
+                            .foregroundStyle(engine.sleepDeadline == nil ? palette.ink2C : palette.accentC)
+                        Text(sleepLabel)
+                            .font(SFType.sans(9, .ultraLight))
+                            .tracking(1.6)
+                            .foregroundStyle(engine.sleepDeadline == nil ? palette.ink2C.opacity(0.8) : palette.accentC)
                     }
                 }
                 .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
 
-                Button {
-                    showControls = true
-                } label: {
-                    Text(rateText)
-                        .sfLabel(palette.ink2C, size: 9)
+                Button { showControls = true } label: {
+                    VStack(spacing: 5) {
+                        Text(rateText)
+                            .font(SFType.mono(11))
+                            .foregroundStyle(abs(engine.rate - 1) < 0.01 ? palette.ink2C : palette.accentC)
+                        Text("倍速")
+                            .font(SFType.sans(9, .ultraLight))
+                            .tracking(1.6)
+                            .foregroundStyle(palette.ink2C.opacity(0.8))
+                    }
                 }
                 .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
 
-                if let e = engine.errorText {
-                    Text(e)
-                        .font(SFType.sans(9))
-                        .foregroundStyle(palette.accent2C)
-                        .lineLimit(1)
+                Button {
+                    let all = PlayMode.allCases
+                    let i = all.firstIndex(of: engine.mode) ?? 0
+                    engine.mode = all[(i + 1) % all.count]
+                    SFHaptic.soft()
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: engine.mode.icon)
+                            .font(.system(size: 12, weight: .ultraLight))
+                            .foregroundStyle(palette.ink2C)
+                        Text(engine.mode.label)
+                            .font(SFType.sans(9, .ultraLight))
+                            .tracking(1.6)
+                            .foregroundStyle(palette.ink2C.opacity(0.8))
+                    }
                 }
-                Spacer()
-                if engine.queue.count > 1 {
-                    Text("\(engine.index + 1)/\(engine.queue.count)")
-                        .sfLabel(palette.ink2C, size: 9)
-                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 30)
             .padding(.top, 22)
             .padding(.bottom, 34)
@@ -335,11 +356,17 @@ struct SFQueueView: View {
                 }
 
             VStack(spacing: 0) {
-                Capsule().fill(palette.hair).frame(width: 38, height: 3).padding(.top, 10)
-                HStack {
-                    Text("队列").font(SFType.serif(24)).foregroundStyle(palette.inkC)
+                Capsule().fill(Color.white.opacity(0.16)).frame(width: 34, height: 2.5).padding(.top, 9)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("队列")
+                        .font(SFType.serif(26))
+                        .tracking(3.4)
+                        .foregroundStyle(palette.inkC)
                     Spacer()
-                    Text("\(engine.queue.count) 首").sfLabel(palette.ink2C, size: 9)
+                    Text("\(engine.queue.count) 首")
+                        .font(SFType.mono(9))
+                        .tracking(2.0)
+                        .foregroundStyle(palette.ink2C.opacity(0.7))
                     Button {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { chrome.queueOpen = false }
                     } label: {
@@ -354,27 +381,31 @@ struct SFQueueView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 10)
 
-                // 后面几片浮起来的玻璃
-                ZStack {
-                    ForEach(0..<3, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .fill(palette.glassFill)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                    .strokeBorder(palette.glassStroke, lineWidth: 0.5)
-                            )
-                            .frame(height: 54)
-                            .scaleEffect(1 - CGFloat(i) * 0.055)
-                            .offset(y: CGFloat(i) * -13)
-                            .rotation3DEffect(.degrees(7 + Double(i) * 2.5),
-                                              axis: (x: 1, y: 0, z: 0), perspective: 0.6)
-                            .opacity(1 - Double(i) * 0.26)
+                // 标题下面一条会被伸缩的细线，替代那几片空壳
+                LinearGradient(colors: [palette.accentC.opacity(0.0),
+                                        palette.accentC.opacity(0.45),
+                                        palette.accent2C.opacity(0.0)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(height: 0.7)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 8)
+                    .padding(.bottom, 6)
+
+                if engine.queue.isEmpty {
+                    VStack(spacing: 12) {
+                        Text("队列是空的")
+                            .font(SFType.serif(17))
+                            .tracking(2.0)
+                            .foregroundStyle(palette.inkC.opacity(0.8))
+                        Text("去搜索一首，或者从曲库拨一张唱片")
+                            .font(SFType.sans(10.5, .ultraLight))
+                            .tracking(1.4)
+                            .foregroundStyle(palette.ink2C.opacity(0.65))
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 44)
+                    .padding(.bottom, 54)
                 }
-                .frame(height: 58)
-                .padding(.horizontal, 26)
-                .padding(.top, 4)
-                .allowsHitTesting(false)
 
                 ScrollView(showsIndicators: false) {
                     LazyVStack(spacing: 8) {
@@ -429,9 +460,19 @@ struct SFQueueView: View {
                     .padding(.bottom, 30)
                 }
             }
-            .frame(maxHeight: 560)
+            .frame(maxHeight: engine.queue.isEmpty ? 300 : 560)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-            .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(palette.glassFill))
+            .background(
+                RoundedRectangle(cornerRadius: 34, style: .continuous)
+                    .fill(palette.bgBottom.opacity(palette.isLight ? 0.55 : 0.72))
+            )
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [palette.accentC.opacity(0.14), .clear],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 90)
+                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                    .allowsHitTesting(false)
+            }
             .overlay(
                 RoundedRectangle(cornerRadius: 34, style: .continuous)
                     .strokeBorder(palette.glassStroke, lineWidth: 0.7)

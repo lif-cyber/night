@@ -58,7 +58,8 @@ struct SFPageTitle: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(kicker).sfLabel(palette.ink2C, size: 10)
             Text(title)
-                .font(SFType.serif(40))
+                .font(SFType.serif(46))
+                .tracking(4.0)
                 .foregroundStyle(palette.inkC)
                 .lineSpacing(2)
         }
@@ -95,7 +96,7 @@ struct SFFingerprint: View {
     }
 }
 
-/// 液态进度条：一条极细的线，拖哪儿就从哪儿亮
+/// 液态进度条：一条极细的线，前面带一点拖尾光；拖的时候才出现珠子
 struct SFLiquidProgress: View {
     var value: Double
     var palette: SFPalette
@@ -107,20 +108,27 @@ struct SFLiquidProgress: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
-            let v = dragging ? local : value
+            let v = max(0, min(1, dragging ? local : value))
             ZStack(alignment: .leading) {
-                Capsule().fill(palette.hair).frame(height: 1.5)
-                Capsule()
-                    .fill(LinearGradient(colors: [palette.accentC, palette.accent2C],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(0, min(1, v)) * w, height: 1.5)
+                // 底：一根几乎看不见的线
+                Rectangle()
+                    .fill(Color.white.opacity(palette.isLight ? 0.14 : 0.09))
+                    .frame(height: 0.8)
+                // 已播：渐变 + 外发光
+                LinearGradient(colors: [palette.accentC.opacity(0.55),
+                                        palette.accentC,
+                                        palette.accent2C],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: w * v, height: 1.4)
+                    .shadow(color: palette.accentC.opacity(0.9), radius: 6)
+                // 头：只有拖动时才长大
                 Circle()
                     .fill(Color.white)
-                    .frame(width: dragging ? 9 : 5, height: dragging ? 9 : 5)
-                    .offset(x: max(0, min(1, v)) * w - (dragging ? 4.5 : 2.5))
-                    .shadow(color: palette.accentC.opacity(0.9), radius: 6)
+                    .frame(width: dragging ? 9 : 3, height: dragging ? 9 : 3)
+                    .shadow(color: palette.accentC, radius: dragging ? 8 : 3)
+                    .offset(x: max(0, w * v - (dragging ? 4.5 : 1.5)))
             }
-            .frame(height: 18)
+            .frame(height: 22)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -135,11 +143,11 @@ struct SFLiquidProgress: View {
                     }
             )
         }
-        .frame(height: 18)
+        .frame(height: 22)
     }
 }
 
-/// 一颗小的「情绪球」：首页三个入口
+/// 一颗小的「情绪球」：玻璃壳 + 里面一团缓慢转动的星云
 struct SFMoodOrb: View {
     var title: String
     var sub: String
@@ -150,19 +158,52 @@ struct SFMoodOrb: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 ZStack {
+                    // 外辉
                     Circle()
-                        .fill(RadialGradient(colors: [a.opacity(0.95), b.opacity(0.35), .clear],
-                                             center: UnitPoint(x: 0.35, y: 0.3),
-                                             startRadius: 0, endRadius: 34))
+                        .fill(RadialGradient(colors: [a.opacity(0.30), .clear],
+                                             center: .center, startRadius: 12, endRadius: 44))
+                        .frame(width: 86, height: 86)
+                        .blur(radius: 6)
+                    // 球体
+                    Circle()
+                        .fill(
+                            RadialGradient(colors: [b.opacity(0.55), a.opacity(0.30),
+                                                    Color.black.opacity(0.55)],
+                                           center: UnitPoint(x: 0.34, y: 0.28),
+                                           startRadius: 1, endRadius: 34)
+                        )
                         .frame(width: 56, height: 56)
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6))
+                        .overlay(
+                            // 内部一团偏心的亮雾
+                            Circle()
+                                .fill(RadialGradient(colors: [Color.white.opacity(0.55), .clear],
+                                                     center: UnitPoint(x: 0.42, y: 0.34),
+                                                     startRadius: 0, endRadius: 15))
+                                .blur(radius: 3)
+                                .frame(width: 50, height: 50)
+                        )
+                        .overlay(
+                            Circle().strokeBorder(
+                                LinearGradient(colors: [Color.white.opacity(0.42),
+                                                        Color.white.opacity(0.03)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                lineWidth: 0.7)
+                        )
                 }
-                Text(title)
-                    .font(SFType.serif(14))
-                    .foregroundStyle(palette.inkC)
-                Text(sub).sfLabel(palette.ink2C, size: 8.5)
+                .frame(width: 56, height: 56)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title)
+                        .font(SFType.serif(14))
+                        .tracking(1.6)
+                        .foregroundStyle(palette.inkC)
+                    Text(sub)
+                        .font(SFType.mono(7.5))
+                        .tracking(3.0)
+                        .foregroundStyle(palette.ink2C.opacity(0.6))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -26,46 +26,69 @@ struct SFHomeView: View {
         }
     }
 
+    private var dateLine: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "MMM d".uppercased()
+        return f.string(from: Date())
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
                 SFNavRow(palette: palette, route: $route)
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(greeting)
-                        .font(SFType.serif(30))
+                        .font(SFType.serif(32))
+                        .tracking(2.2)
                         .foregroundStyle(palette.inkC)
-                    Text(Date(), format: .dateTime.month(.wide).day())
-                        .sfLabel(palette.ink2C, size: 9.5)
+                    Text(dateLine)
+                        .font(SFType.mono(9))
+                        .tracking(3.4)
+                        .foregroundStyle(palette.ink2C.opacity(0.7))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 22)
                 .padding(.top, 18)
 
-                // 今日声场
-                ZStack {
-                    SFParticleSphere(accent: liveAccent, accent2: palette.accent2C,
-                                 playing: engine.isPlaying, level: 0.55)
-                        .frame(height: 300)
-                    VStack(spacing: 10) {
-                        Text("今日声场")
-                            .sfLabel(palette.ink2C, size: 9.5)
+                // 今日声场：球在上，字在下，不压在一起
+                VStack(spacing: 0) {
+                    ZStack {
+                        SFParticleSphere(accent: liveAccent, accent2: palette.accent2C,
+                                         playing: engine.isPlaying, level: 0.55)
+                            .frame(height: 316)
+                        Text("今 日 声 场")
+                            .font(SFType.mono(8.5))
+                            .tracking(3.0)
+                            .foregroundStyle(palette.ink2C.opacity(0.55))
+                            .offset(y: -128)
+                    }
+                    .frame(height: 330)
+
+                    VStack(spacing: 9) {
                         Text(engine.current?.name ?? "等你放进第一首歌")
-                            .font(SFType.serif(22))
+                            .font(SFType.serif(24))
+                            .tracking(1.6)
                             .foregroundStyle(palette.inkC)
                             .lineLimit(1)
-                            .padding(.horizontal, 40)
+                            .padding(.horizontal, 36)
                         if let s = engine.current {
                             Text(s.artist)
-                                .font(SFType.sans(11))
-                                .tracking(1.4)
+                                .font(SFType.sans(10.5, .ultraLight))
+                                .tracking(2.4)
                                 .foregroundStyle(palette.ink2C)
                                 .lineLimit(1)
+                        } else {
+                            Text("搜一首歌，或者从曲库里拨一张唱片")
+                                .font(SFType.sans(10.5, .ultraLight))
+                                .tracking(1.4)
+                                .foregroundStyle(palette.ink2C.opacity(0.65))
                         }
                     }
-                    .offset(y: 92)
+                    .padding(.bottom, 10)
                 }
-                .frame(height: 320)
+                .frame(height: 400)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if engine.current != nil {

@@ -75,7 +75,8 @@ struct SFSearchView: View {
                 HStack(spacing: 10) {
                     TextField("", text: $text, prompt: Text("想听什么").foregroundStyle(palette.ink2C.opacity(0.55)))
                         .textFieldStyle(.plain)
-                        .font(SFType.serif(30))
+                        .font(SFType.serif(31))
+                        .tracking(2.0)
                         .foregroundStyle(palette.inkC)
                         .focused($focused)
                         .submitLabel(.search)
@@ -182,11 +183,19 @@ struct SFSearchView: View {
         } label: {
             Text(w)
                 .font(SFType.serif(13))
-                .foregroundStyle(palette.inkC)
-                .padding(.horizontal, 14)
+                .tracking(1.2)
+                .foregroundStyle(palette.inkC.opacity(0.92))
+                .padding(.horizontal, 15)
                 .padding(.vertical, 9)
                 .background(Capsule().fill(palette.glassFill))
-                .overlay(Capsule().strokeBorder(palette.glassStroke, lineWidth: 0.5))
+                .overlay(
+                    Capsule().strokeBorder(
+                        LinearGradient(colors: [Color.white.opacity(0.22),
+                                                palette.accentC.opacity(0.10),
+                                                Color.white.opacity(0.03)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 0.6)
+                )
         }
         .buttonStyle(.plain)
     }

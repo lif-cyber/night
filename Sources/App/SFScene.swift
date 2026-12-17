@@ -161,73 +161,110 @@ struct SFCapsule: View {
 
     @State private var drag: CGFloat = 0
 
-    var body: some View {
-        HStack(spacing: 12) {
-            // 微缩声场
-            ZStack {
-                SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
-                             playing: engine.isPlaying, level: 0.6, showRing: false)
-                    .frame(width: 38, height: 38)
-                    .clipShape(Circle())
-            }
-            .frame(width: 38, height: 38)
+    private var hasSong: Bool { engine.current != nil }
 
-            VStack(alignment: .leading, spacing: 3) {
+    var body: some View {
+        HStack(spacing: 13) {
+            // 微缩声场：一颗 30pt 的球，光从里面透出来
+            SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
+                             playing: engine.isPlaying, level: 0.6, showRing: false)
+                .frame(width: 34, height: 34)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
+
+            VStack(alignment: .leading, spacing: 4) {
                 Text(engine.current?.name ?? "还没有在放")
-                    .font(SFType.serif(14.5, .regular))
-                    .foregroundStyle(palette.inkC)
+                    .font(SFType.serif(13.5, .regular))
+                    .tracking(0.6)
+                    .foregroundStyle(hasSong ? palette.inkC : palette.ink2C.opacity(0.85))
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(SFType.sans(10.5))
-                    .tracking(1.1)
-                    .foregroundStyle(palette.ink2C)
+                    .font(SFType.mono(8.5))
+                    .tracking(2.0)
+                    .foregroundStyle(palette.ink2C.opacity(0.75))
                     .lineLimit(1)
             }
 
             Spacer(minLength: 4)
 
             Button(action: onLyric) {
-                Image(systemName: "text.quote")
-                    .font(.system(size: 14, weight: .light))
+                Text("词")
+                    .font(SFType.sans(10.5, .ultraLight))
                     .foregroundStyle(palette.ink2C)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 26, height: 26)
+                    .overlay(Circle().strokeBorder(palette.glassStroke.opacity(0.7), lineWidth: 0.5))
             }
             .buttonStyle(.plain)
 
             Button {
                 engine.toggle()
+                SFHaptic.tap()
             } label: {
-                Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(palette.inkC)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(palette.glassFill))
-                    .overlay(Circle().strokeBorder(palette.glassStroke, lineWidth: 0.5))
+                ZStack {
+                    Circle()
+                        .fill(Color.white.opacity(palette.isLight ? 0.5 : 0.07))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+                        .shadow(color: palette.accentC.opacity(0.35), radius: 8)
+                    Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 10.5, weight: .light))
+                        .foregroundStyle(palette.inkC)
+                }
+                .frame(width: 31, height: 31)
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(.ultraThinMaterial, in: Capsule(style: .continuous))
-        .background(Capsule().fill(palette.glassFill))
-        .overlay(alignment: .bottom) {
+        .padding(.leading, 9)
+        .padding(.trailing, 10)
+        .padding(.vertical, 8)
+        .background {
+            // 液态玻璃：底色 → 左端一团被歌染色的光 → 材质 → 顶部高光
+            ZStack {
+                Capsule(style: .continuous).fill(palette.glassFill)
+                RadialGradient(colors: [palette.accentC.opacity(0.16), .clear],
+                               center: UnitPoint(x: 0.08, y: 0.5),
+                               startRadius: 2, endRadius: 130)
+                    .clipShape(Capsule(style: .continuous))
+                Capsule(style: .continuous).fill(.ultraThinMaterial)
+                    .opacity(0.8)
+            }
+        }
+        .overlay(alignment: .top) {
+            Capsule(style: .continuous)
+                .strokeBorder(
+                    LinearGradient(colors: [Color.white.opacity(0.30), Color.white.opacity(0.04)],
+                                   startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.6)
+                .mask(Capsule(style: .continuous).padding(.bottom, 1))
+        }
+        .overlay(alignment: .bottomLeading) {
+            // 液态进度：贴着底边的一根发光线，前面带一点拖尾
             GeometryReader { geo in
+                let w = geo.size.width
+                let f = max(0, min(1, engine.progress))
                 ZStack(alignment: .leading) {
-                    Capsule().fill(palette.hair).frame(height: 1)
-                    Capsule().fill(
-                        LinearGradient(colors: [palette.accentC.opacity(0.8), palette.accent2C.opacity(0.8)],
-                                       startPoint: .leading, endPoint: .trailing)
-                    )
-                    .frame(width: max(0, geo.size.width * engine.progress), height: 1)
+                    Capsule().fill(Color.white.opacity(0.04)).frame(height: 1)
+                    Capsule()
+                        .fill(LinearGradient(colors: [palette.accentC.opacity(0.0),
+                                                      palette.accentC.opacity(0.75),
+                                                      palette.accent2C.opacity(0.95)],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(0, w * f), height: 1)
+                        .shadow(color: palette.accentC.opacity(0.8), radius: 5)
+                    Circle()
+                        .fill(Color.white.opacity(0.95))
+                        .frame(width: 2.6, height: 2.6)
+                        .shadow(color: palette.accentC, radius: 4)
+                        .offset(x: max(0, w * f - 1.3))
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 1)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 1.5)
             .allowsHitTesting(false)
         }
-        .overlay(Capsule().strokeBorder(palette.glassStroke, lineWidth: 0.6))
-        .shadow(color: .black.opacity(palette.isLight ? 0.10 : 0.45), radius: 22, y: 10)
+        .overlay(Capsule(style: .continuous).strokeBorder(palette.glassStroke.opacity(0.8), lineWidth: 0.55))
+        .shadow(color: .black.opacity(palette.isLight ? 0.12 : 0.55), radius: 26, y: 12)
+        .shadow(color: palette.accentC.opacity(0.10), radius: 18, y: 2)
         .offset(y: -min(0, drag) * 0.18)
         .contentShape(Capsule())
         .onTapGesture(perform: onOpen)
@@ -302,6 +339,21 @@ struct SFOrbit: View {
                         }
                         order.sort { $0.1 < $1.1 }
 
+                        // 三条同心光轨：唱片是「挂在轨道上」，不是浮在空气里
+                        for k in 0..<3 {
+                            let rr = rx * (0.72 + 0.16 * Double(k))
+                            let rect = CGRect(x: c.x - rr, y: c.y - ry * (0.72 + 0.16 * Double(k)),
+                                              width: rr * 2, height: ry * (0.72 + 0.16 * Double(k)) * 2)
+                            ctx.stroke(Path(ellipseIn: rect),
+                                       with: .linearGradient(
+                                        Gradient(colors: [palette.accentC.opacity(0.0),
+                                                          palette.accentC.opacity(0.10 - 0.02 * Double(k)),
+                                                          palette.accent2C.opacity(0.0)]),
+                                        startPoint: CGPoint(x: rect.minX, y: rect.midY),
+                                        endPoint: CGPoint(x: rect.maxX, y: rect.midY)),
+                                       lineWidth: 0.6)
+                        }
+
                         for (i, depth, p, scale) in order {
                             let item = items[i]
                             let rad = rx * 0.30 * scale
@@ -315,18 +367,28 @@ struct SFOrbit: View {
                                             center: CGPoint(x: p.x, y: p.y + rad * 0.68),
                                             startRadius: 0, endRadius: rad * 0.9))
                             }
+                            // 外辉：让唱片有一点「亮在暗里」的扩散
+                            let halo = rad * 1.7
+                            ctx.fill(Path(ellipseIn: CGRect(x: p.x - halo, y: p.y - halo,
+                                                            width: halo * 2, height: halo * 2)),
+                                     with: .radialGradient(
+                                        Gradient(colors: [item.a.opacity(0.20 * alpha), .clear]),
+                                        center: p, startRadius: rad * 0.6, endRadius: halo))
                             ctx.fill(Path(ellipseIn: CGRect(x: p.x - rad, y: p.y - rad, width: rad * 2, height: rad * 2)),
                                      with: .radialGradient(
-                                        Gradient(colors: [item.a.opacity(0.90 * alpha),
-                                                          item.b.opacity(0.55 * alpha),
-                                                          item.b.opacity(0.06)]),
-                                        center: CGPoint(x: p.x - rad * 0.2, y: p.y - rad * 0.25),
+                                        Gradient(colors: [item.a.opacity(0.62 * alpha),
+                                                          item.b.opacity(0.72 * alpha),
+                                                          Color.black.opacity(0.55 * alpha)]),
+                                        center: CGPoint(x: p.x - rad * 0.22, y: p.y - rad * 0.26),
                                         startRadius: 0, endRadius: rad * 1.05))
-                            // 唱片纹
-                            var ring = Path()
-                            ring.addEllipse(in: CGRect(x: p.x - rad * 0.66, y: p.y - rad * 0.66,
-                                                       width: rad * 1.32, height: rad * 1.32))
-                            ctx.stroke(ring, with: .color(Color.white.opacity(0.10 * alpha)), lineWidth: 0.5)
+                            // 唱片纹：三层，越外越淡
+                            for g in 0..<3 {
+                                let gr = rad * (0.48 + 0.17 * Double(g))
+                                ctx.stroke(Path(ellipseIn: CGRect(x: p.x - gr, y: p.y - gr,
+                                                                  width: gr * 2, height: gr * 2)),
+                                           with: .color(Color.white.opacity((0.11 - 0.03 * Double(g)) * alpha)),
+                                           lineWidth: 0.5)
+                            }
                             // 中心孔
                             ctx.fill(Path(ellipseIn: CGRect(x: p.x - rad * 0.10, y: p.y - rad * 0.10,
                                                             width: rad * 0.20, height: rad * 0.20)),
@@ -345,11 +407,14 @@ struct SFOrbit: View {
                 if items.indices.contains(current) {
                     VStack(spacing: 6) {
                         Text(items[current].title)
-                            .font(SFType.serif(26))
+                            .font(SFType.serif(27))
+                            .tracking(3.2)
                             .foregroundStyle(palette.inkC)
                             .lineLimit(1)
                         Text(items[current].sub)
-                            .sfLabel(palette.ink2C, size: 10)
+                            .font(SFType.mono(8.5))
+                            .tracking(3.6)
+                            .foregroundStyle(palette.ink2C.opacity(0.7))
                     }
                     .offset(y: h * 0.30)
                     .animation(.easeOut(duration: 0.2), value: current)

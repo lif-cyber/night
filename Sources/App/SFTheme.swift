@@ -86,24 +86,59 @@ final class SFChrome: ObservableObject {
 }
 
 // MARK: - 字
+//
+// 未来感有一半来自字：中文标题必须是真宋体的细字（STSongti-SC-Light），
+// 不能用 system serif —— CJK 上 system serif 会掉回黑体，一下就变土。
+// 英文与数字走 Avenir Next Ultra Light，字距拉开，像仪表盘。
 
 enum SFType {
+    /// 中文标题：细宋
     static func serif(_ size: CGFloat, _ weight: Font.Weight = .light) -> Font {
-        .system(size: size, weight: weight, design: .serif)
+        let name: String
+        switch weight {
+        case .ultraLight, .thin, .light: name = "STSongti-SC-Light"
+        case .medium: name = "STSongti-SC-Regular"
+        default: name = "STSongti-SC-Regular"
+        }
+        return .custom(name, size: size)
     }
-    static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight)
+
+    /// 中文正文：细黑（苹方超细），不用 Regular，Regular 在暗底上会糊成一团灰
+    static func sans(_ size: CGFloat, _ weight: Font.Weight = .light) -> Font {
+        let name: String
+        switch weight {
+        case .ultraLight, .thin, .light: name = "PingFangSC-Ultralight"
+        case .medium: name = "PingFangSC-Thin"
+        case .semibold, .bold, .heavy, .black: name = "PingFangSC-Regular"
+        default: name = "PingFangSC-Ultralight"
+        }
+        return .custom(name, size: size)
     }
+
+    /// 数字与英文小标：Avenir Next Ultra Light，等宽数字
     static func mono(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .regular, design: .monospaced)
+        .custom("AvenirNext-UltraLight", size: size)
+    }
+
+    /// 英文展示字：极细 + 大字号
+    static func en(_ size: CGFloat, _ weight: Font.Weight = .ultraLight) -> Font {
+        let name = (weight == .light || weight == .ultraLight || weight == .thin)
+            ? "AvenirNext-UltraLight" : "AvenirNext-Regular"
+        return .custom(name, size: size)
     }
 }
 
 extension View {
-    /// 拉开字距的极小号大写标签，例如「S E A R C H」
+    /// 拉开字距的极小号标签，例如「S E A R C H」
     func sfLabel(_ color: Color, size: CGFloat = 10) -> some View {
-        self.font(SFType.sans(size, .medium))
-            .tracking(size * 0.42)
+        self.font(SFType.mono(size))
+            .tracking(size * 0.62)
+            .foregroundStyle(color)
+    }
+    /// 中文小标：比英文更紧一点，否则会散
+    func sfCNLabel(_ color: Color, size: CGFloat = 10) -> some View {
+        self.font(SFType.sans(size, .ultraLight))
+            .tracking(size * 0.30)
             .foregroundStyle(color)
     }
     func sfHair() -> some View { self.frame(height: 0.5) }

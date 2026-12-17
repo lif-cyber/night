@@ -24,6 +24,7 @@ struct SFMeView: View {
 
                 Text("我的")
                     .font(SFType.serif(46))
+                    .tracking(6.0)
                     .foregroundStyle(palette.inkC)
                     .padding(.horizontal, 22)
                     .padding(.top, 16)
@@ -57,22 +58,40 @@ struct SFMeView: View {
                                 Button {
                                     chrome.themeID = t.id
                                 } label: {
-                                    VStack(spacing: 8) {
+                                    VStack(spacing: 9) {
                                         ZStack {
+                                            // 外辉：选中才亮
                                             Circle()
-                                                .fill(LinearGradient(colors: [t.accentC, t.accent2C],
-                                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                                                .fill(RadialGradient(colors: [t.accentC.opacity(chrome.themeID == t.id ? 0.45 : 0.14), .clear],
+                                                                     center: .center, startRadius: 8, endRadius: 30))
+                                                .frame(width: 62, height: 62)
+                                                .blur(radius: 5)
+                                            // 球体：中心偏亮的星云，不是一块平涂
+                                            Circle()
+                                                .fill(RadialGradient(colors: [t.accentC.opacity(0.85),
+                                                                              t.accent2C.opacity(0.45),
+                                                                              Color.black.opacity(0.72)],
+                                                                     center: UnitPoint(x: 0.34, y: 0.30),
+                                                                     startRadius: 1, endRadius: 26))
                                                 .frame(width: 40, height: 40)
-                                                .shadow(color: t.accentC.opacity(chrome.themeID == t.id ? 0.7 : 0), radius: 12)
+                                                .overlay(
+                                                    Circle().strokeBorder(
+                                                        LinearGradient(colors: [Color.white.opacity(0.45),
+                                                                                Color.white.opacity(0.04)],
+                                                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                                                        lineWidth: 0.6)
+                                                )
                                             if chrome.themeID == t.id {
-                                                Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1)
-                                                    .frame(width: 46, height: 46)
+                                                Circle().strokeBorder(t.accentC.opacity(0.75), lineWidth: 0.6)
+                                                    .frame(width: 50, height: 50)
+                                                    .shadow(color: t.accentC.opacity(0.6), radius: 6)
                                             }
                                         }
-                                        .frame(width: 48, height: 48)
+                                        .frame(width: 56, height: 56)
                                         Text(t.name)
-                                            .font(SFType.serif(11.5))
-                                            .foregroundStyle(chrome.themeID == t.id ? palette.inkC : palette.ink2C)
+                                            .font(SFType.sans(10.5, .ultraLight))
+                                            .tracking(1.8)
+                                            .foregroundStyle(chrome.themeID == t.id ? palette.inkC : palette.ink2C.opacity(0.7))
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -96,11 +115,14 @@ struct SFMeView: View {
                             } label: {
                                 Text(q.1)
                                     .font(SFType.serif(12.5))
-                                    .foregroundStyle(on ? palette.bgTop : palette.ink2C)
-                                    .padding(.horizontal, 14)
+                                    .tracking(1.4)
+                                    .foregroundStyle(on ? palette.accentC : palette.ink2C.opacity(0.75))
+                                    .padding(.horizontal, 15)
                                     .padding(.vertical, 8)
-                                    .background(Capsule().fill(on ? palette.accentC : palette.glassFill))
-                                    .overlay(Capsule().strokeBorder(palette.glassStroke, lineWidth: 0.5))
+                                    .background(Capsule().fill(on ? palette.accentC.opacity(0.10) : palette.glassFill))
+                                    .overlay(Capsule().strokeBorder(on ? palette.accentC.opacity(0.65) : palette.glassStroke,
+                                                                    lineWidth: 0.6))
+                                    .shadow(color: on ? palette.accentC.opacity(0.35) : .clear, radius: 8)
                             }
                             .buttonStyle(.plain)
                         }
@@ -124,12 +146,13 @@ struct SFMeView: View {
                             } label: {
                                 Text(s.1)
                                     .font(SFType.serif(12.5))
-                                    .foregroundStyle(on ? palette.inkC : palette.ink2C.opacity(0.6))
-                                    .padding(.horizontal, 14)
+                                    .tracking(1.2)
+                                    .foregroundStyle(on ? palette.accentC : palette.ink2C.opacity(0.55))
+                                    .padding(.horizontal, 15)
                                     .padding(.vertical, 8)
-                                    .background(Capsule().fill(on ? palette.accentC.opacity(0.16) : palette.glassFill))
-                                    .overlay(Capsule().strokeBorder(on ? palette.accentC.opacity(0.5) : palette.glassStroke,
-                                                                    lineWidth: 0.5))
+                                    .background(Capsule().fill(on ? palette.accentC.opacity(0.09) : palette.glassFill))
+                                    .overlay(Capsule().strokeBorder(on ? palette.accentC.opacity(0.55) : palette.glassStroke,
+                                                                    lineWidth: 0.6))
                             }
                             .buttonStyle(.plain)
                         }
@@ -164,7 +187,7 @@ struct SFMeView: View {
                     }
                     .buttonStyle(.plain)
                     SFLine(palette: palette)
-                    row("版本", detail: "NIGHT 1.0.0")
+                    row("版本", detail: "NIGHT 1.2.0")
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 30)
@@ -179,9 +202,14 @@ struct SFMeView: View {
     private func stat(_ n: String, _ label: String) -> some View {
         VStack(spacing: 6) {
             Text(n)
-                .font(SFType.serif(30))
+                .font(SFType.mono(34))
+                .tracking(1.0)
+                .monospacedDigit()
                 .foregroundStyle(palette.inkC)
-            Text(label).sfLabel(palette.ink2C, size: 9)
+            Text(label)
+                .font(SFType.sans(9.5, .ultraLight))
+                .tracking(2.6)
+                .foregroundStyle(palette.ink2C.opacity(0.75))
         }
         .frame(maxWidth: .infinity)
     }
@@ -204,11 +232,13 @@ struct SFMeView: View {
         HStack {
             Text(title)
                 .font(SFType.serif(15))
+                .tracking(1.6)
                 .foregroundStyle(palette.inkC)
             Spacer()
             Text(detail)
-                .font(SFType.sans(11))
-                .foregroundStyle(palette.ink2C)
+                .font(SFType.sans(10.5, .ultraLight))
+                .tracking(1.2)
+                .foregroundStyle(palette.ink2C.opacity(0.8))
         }
         .padding(.vertical, 15)
     }

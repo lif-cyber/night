@@ -35,162 +35,175 @@ struct SFParticleSphere: View {
     private func draw(_ g: GraphicsContext, size: CGSize, t: Double) {
         var ctx = g
         let c = CGPoint(x: size.width / 2, y: size.height / 2)
-        let base = min(size.width, size.height) * 0.30
-        let breathe = playing ? (0.5 + 0.5 * sin(t * 1.1)) : 0.2
+        let base = min(size.width, size.height) * 0.315
+        let breathe = playing ? (0.5 + 0.5 * sin(t * 0.85)) : 0.15
         let cv = max(0.001, min(1, converge))
-        let r = base * (0.55 + 0.45 * cv) * (1 + 0.02 * breathe + 0.015 * level)
-        let fade = 0.15 + 0.85 * cv
+        let R = base * (0.62 + 0.38 * cv) * (1 + 0.014 * breathe + 0.012 * level)
+        let fade = pow(cv, 0.7)
 
         ctx.blendMode = .plusLighter
 
-        // 远处的尘（不收拢，负责氛围）
-        for i in 0..<140 {
-            let a = pr(i, 1) * 2 * .pi + t * (0.008 + 0.02 * pr(i, 7))
-            let d = (0.55 + 1.15 * pr(i, 2)) * base
-            let p = CGPoint(x: c.x + cos(a) * d, y: c.y + sin(a) * d * 0.84)
-            let s = 0.5 + 1.3 * pr(i, 3)
-            ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: s, height: s)),
-                     with: .color(accent.opacity((0.06 + 0.22 * pr(i, 4)) * fade)))
-        }
-
-        // 雾
-        for i in 0..<3 {
-            let off = CGPoint(x: c.x + (pr(i, 11) - 0.5) * r * 1.4,
-                              y: c.y + (pr(i, 12) - 0.5) * r * 1.2)
-            let rad = r * (0.9 + 0.6 * pr(i, 13))
-            ctx.fill(Path(ellipseIn: CGRect(x: off.x - rad, y: off.y - rad, width: rad * 2, height: rad * 2)),
-                     with: .radialGradient(
-                        Gradient(colors: [accent.opacity(0.09 * fade), accent.opacity(0.03 * fade), .clear]),
-                        center: off, startRadius: 0, endRadius: rad))
-        }
-
-        // 球体底光
-        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+        // ── 0 · 大气：一层很淡的球外辉光，让球「坐在」暗场里而不是贴在背景上
+        let haloR = R * 2.55
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - haloR, y: c.y - haloR, width: haloR * 2, height: haloR * 2)),
                  with: .radialGradient(
-                    Gradient(colors: [accent.opacity(0.22 * fade), accent2.opacity(0.10 * fade), .clear]),
-                    center: c, startRadius: 0, endRadius: r))
+                    Gradient(colors: [accent.opacity(0.055 * fade), accent2.opacity(0.022 * fade), .clear]),
+                    center: c, startRadius: R * 0.5, endRadius: haloR))
 
-        // 1 · 球面粒子
-        let n = 380
-        let spinA = t * 0.16 * spin
-        let tiltA = 0.38
-        var dots: [(CGPoint, Double, Double)] = []
+        // ── 1 · 星尘：两层，远处的先画，慢转
+        for i in 0..<190 {
+            let a = pr(i, 1) * 2 * .pi + t * (0.006 + 0.014 * pr(i, 7))
+            let d = (1.05 + 0.85 * pr(i, 2)) * R
+            let p = CGPoint(x: c.x + cos(a) * d, y: c.y + sin(a) * d * 0.78)
+            let sz = 0.4 + 1.0 * pr(i, 3)
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: sz, height: sz)),
+                     with: .color(accent.opacity((0.03 + 0.16 * pr(i, 4)) * fade)))
+        }
+
+        // ── 2 · 球体：内层很淡的体积光（不是实心，只是让粒子有「里」）
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - R * 0.92, y: c.y - R * 0.92,
+                                        width: R * 1.84, height: R * 1.84)),
+                 with: .radialGradient(
+                    Gradient(colors: [accent.opacity(0.16 * fade), accent2.opacity(0.07 * fade), .clear]),
+                    center: c, startRadius: 0, endRadius: R * 0.92))
+
+        // ── 3 · 唱片轨道：两条同心的倾斜细环，先画在球后面，几乎只是一道呼吸
+        let tilt: Double = 0.20
+        for k in 0..<2 {
+            let rr = R * (1.20 + 0.085 * Double(k))
+            let rect = CGRect(x: c.x - rr, y: c.y - rr * tilt, width: rr * 2, height: rr * 2 * tilt)
+            ctx.stroke(Path(ellipseIn: rect),
+                       with: .linearGradient(
+                        Gradient(colors: [accent.opacity(0.0),
+                                          Color.white.opacity(0.20 * Double(k == 0 ? 1 : 0.5) * fade),
+                                          accent.opacity(0.0)]),
+                        startPoint: CGPoint(x: rect.minX, y: rect.midY),
+                        endPoint: CGPoint(x: rect.maxX, y: rect.midY)),
+                       lineWidth: 0.6)
+        }
+
+        // ── 4 · 球面粒子：斐波那契分布，越靠前越亮越大；三层景深
+        let n = 620
+        let spinA = t * 0.13 * spin
+        let tiltA: Double = 0.40
+        struct Dot { var p: CGPoint; var d: Double; var s: Double }
+        var dots: [Dot] = []
         dots.reserveCapacity(n)
         for i in 0..<n {
-            let yy = 1 - (Double(i) / Double(n - 1)) * 2
+            let yy = 1 - (Double(i) + 0.5) / Double(n) * 2
             let ring = (1 - yy * yy).squareRoot()
             let th = Double(i) * 2.399963229728653
             var x = cos(th) * ring
             var z = sin(th) * ring
-            // 绕 Y 轴自转
             let x1 = x * cos(spinA) - z * sin(spinA)
             let z1 = x * sin(spinA) + z * cos(spinA)
-            x = x1
-            z = z1
-            // 轻微倾斜
+            x = x1; z = z1
             let y2 = yy * cos(tiltA) - z * sin(tiltA)
             let z2 = yy * sin(tiltA) + z * cos(tiltA)
-            let persp = 1.55 / (1.55 + z2 * 0.85)
-            let rr = r * cv
-            let px = c.x + x * rr * persp
-            let py = c.y + y2 * rr * persp
+            // 呼吸：球面沿法线轻微起伏，像被声音推着
+            let ripple = 1 + 0.012 * sin(t * 1.6 + yy * 4.2) * (playing ? 1 : 0.3)
+            let persp = 2.35 / (2.35 - z2 * 0.62)
+            let rr = R * cv * ripple
+            let p = CGPoint(x: c.x + x * rr * persp, y: c.y + y2 * rr * persp)
             let depth = (z2 + 1) / 2
-            dots.append((CGPoint(x: px, y: py), depth, persp))
+            let sz = (0.45 + 1.55 * pow(depth, 2.4)) * (0.75 + 0.35 * persp)
+            dots.append(Dot(p: p, d: depth, s: sz))
         }
-        dots.sort { $0.1 < $1.1 }
-        for (p, depth, persp) in dots {
-            let s = (0.5 + 1.9 * depth) * (0.8 + 0.3 * persp)
-            let alpha = (0.05 + 0.55 * depth) * fade
-            ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: s, height: s)),
-                     with: .color(accent.opacity(alpha)))
-            if depth > 0.86 {
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - s, y: p.y - s, width: s * 3, height: s * 3)),
+        dots.sort { $0.d < $1.d }
+        for dot in dots {
+            let d = dot.d
+            let col = d > 0.52 ? accent : accent2
+            let alpha = (0.05 + 0.72 * pow(d, 2.0)) * fade
+            let s = dot.s
+            if d > 0.90 {
+                // 最前面那几十颗：给一点小小的光晕，像真的在发光
+                ctx.fill(Path(ellipseIn: CGRect(x: dot.p.x - s * 1.9, y: dot.p.y - s * 1.9,
+                                                width: s * 3.8, height: s * 3.8)),
                          with: .radialGradient(
-                            Gradient(colors: [Color.white.opacity(0.30 * fade), .clear]),
-                            center: p, startRadius: 0, endRadius: s * 1.5))
+                            Gradient(colors: [col.opacity(0.42 * fade), .clear]),
+                            center: dot.p, startRadius: 0, endRadius: s * 1.9))
             }
+            ctx.fill(Path(ellipseIn: CGRect(x: dot.p.x - s / 2, y: dot.p.y - s / 2, width: s, height: s)),
+                     with: .color(col.opacity(alpha)))
         }
 
-        // 2 · 丝状光流
-        for i in 0..<18 {
-            let baseA = Double(i) / 18 * 2 * .pi
-            let spin2 = t * (0.12 + 0.07 * pr(i, 21)) + baseA
-            let len = 0.7 + 0.5 * pr(i, 22)
-            let wob = 0.34 + 0.2 * pr(i, 23)
-            let p0 = CGPoint(x: c.x + cos(spin2) * r * 0.94,
-                             y: c.y + sin(spin2) * r * 0.94 * wob)
-            let p3 = CGPoint(x: c.x + cos(spin2 + len) * r * 0.88,
-                             y: c.y + sin(spin2 + len) * r * 0.88 * wob)
-            let p1 = CGPoint(x: c.x + cos(spin2 + 0.9) * r * (0.30 + 0.30 * pr(i, 24)),
-                             y: c.y + sin(spin2 + 0.9) * r * 0.48)
-            let p2 = CGPoint(x: c.x + cos(spin2 + len - 0.6) * r * (0.45 + 0.30 * pr(i, 25)),
-                             y: c.y + sin(spin2 + len - 0.6) * r * 0.52)
+        // ── 5 · 丝：八缕极细的光流，穿过球体内部又绕出去
+        for i in 0..<9 {
+            let a0 = Double(i) / 9 * 2 * .pi + t * (0.10 + 0.05 * pr(i, 21))
+            let span = 1.05 + 0.55 * pr(i, 22)
+            let wob = 0.22 + 0.14 * pr(i, 23)
+            let p0 = CGPoint(x: c.x + cos(a0) * R * 1.02, y: c.y + sin(a0) * R * 1.02 * wob)
+            let p3 = CGPoint(x: c.x + cos(a0 + span) * R * 0.98, y: c.y + sin(a0 + span) * R * 0.98 * wob)
+            let p1 = CGPoint(x: c.x + cos(a0 + 0.75) * R * (0.18 + 0.22 * pr(i, 24)),
+                             y: c.y + sin(a0 + 0.75) * R * 0.52)
+            let p2 = CGPoint(x: c.x + cos(a0 + span - 0.55) * R * (0.30 + 0.26 * pr(i, 25)),
+                             y: c.y + sin(a0 + span - 0.55) * R * 0.58)
             var path = Path()
             path.move(to: p0)
             path.addCurve(to: p3, control1: p1, control2: p2)
-            let strong = (0.05 + 0.15 * pr(i, 26)) * fade * (0.6 + 0.4 * breathe)
+            let strong = (0.05 + 0.12 * pr(i, 26)) * fade * (0.55 + 0.45 * breathe)
             ctx.stroke(path,
                        with: .linearGradient(
                         Gradient(colors: [.clear, accent.opacity(strong),
-                                          Color.white.opacity(strong * 0.8), .clear]),
+                                          Color.white.opacity(strong * 1.25), .clear]),
                         startPoint: p0, endPoint: p3),
-                       lineWidth: 0.5 + 0.9 * pr(i, 27))
+                       lineWidth: 0.45 + 0.55 * pr(i, 27))
         }
 
-        // 3 · 玻璃壳
-        let shellRect = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+        // ── 6 · 玻璃壳：一整圈极淡的边 + 左上 90° 高光弧 + 右下 60° 冷弧
+        let shellR = R * cv
+        let shellRect = CGRect(x: c.x - shellR, y: c.y - shellR, width: shellR * 2, height: shellR * 2)
         ctx.stroke(Path(ellipseIn: shellRect),
+                   with: .color(Color.white.opacity(0.055 * fade)), lineWidth: 0.6)
+        var hi = Path()
+        hi.addArc(center: c, radius: shellR * 0.995,
+                  startAngle: .degrees(196), endAngle: .degrees(290), clockwise: false)
+        ctx.stroke(hi,
                    with: .linearGradient(
-                    Gradient(colors: [Color.white.opacity(0.52 * fade),
-                                      Color.white.opacity(0.06 * fade),
-                                      accent.opacity(0.26 * fade),
-                                      Color.white.opacity(0.03 * fade)]),
-                    startPoint: CGPoint(x: shellRect.minX, y: shellRect.minY),
-                    endPoint: CGPoint(x: shellRect.maxX, y: shellRect.maxY)),
-                   lineWidth: 0.9)
-        var top = Path()
-        top.addArc(center: c, radius: r * 0.985, startAngle: .degrees(198), endAngle: .degrees(288), clockwise: false)
-        ctx.stroke(top, with: .color(Color.white.opacity(0.5 * fade)), lineWidth: 1.5)
-        var bottom = Path()
-        bottom.addArc(center: c, radius: r * 0.90, startAngle: .degrees(18), endAngle: .degrees(84), clockwise: false)
-        ctx.stroke(bottom, with: .color(accent2.opacity(0.32 * fade)), lineWidth: 2.2)
+                    Gradient(colors: [Color.white.opacity(0.0), Color.white.opacity(0.62 * fade),
+                                      Color.white.opacity(0.0)]),
+                    startPoint: CGPoint(x: c.x - shellR, y: c.y - shellR),
+                    endPoint: CGPoint(x: c.x, y: c.y + shellR * 0.4)),
+                   lineWidth: 1.1)
+        var cool = Path()
+        cool.addArc(center: c, radius: shellR * 0.985,
+                    startAngle: .degrees(20), endAngle: .degrees(78), clockwise: false)
+        ctx.stroke(cool, with: .color(accent2.opacity(0.30 * fade)), lineWidth: 1.6)
 
-        // 核
-        let coreR = r * (0.10 + 0.03 * breathe)
-        ctx.fill(Path(ellipseIn: CGRect(x: c.x - coreR * 3.4, y: c.y - coreR * 3.4,
-                                        width: coreR * 6.8, height: coreR * 6.8)),
-                 with: .radialGradient(Gradient(colors: [Color.white.opacity(0.5 * fade), .clear]),
-                                       center: c, startRadius: 0, endRadius: coreR * 3.4))
+        // ── 7 · 核：一小颗白，外面裹一圈很薄的光
+        let coreR = R * (0.030 + 0.006 * breathe)
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - coreR * 7, y: c.y - coreR * 7,
+                                        width: coreR * 14, height: coreR * 14)),
+                 with: .radialGradient(
+                    Gradient(colors: [Color.white.opacity(0.30 * fade),
+                                      accent.opacity(0.10 * fade), .clear]),
+                    center: c, startRadius: 0, endRadius: coreR * 7))
         ctx.fill(Path(ellipseIn: CGRect(x: c.x - coreR, y: c.y - coreR,
                                         width: coreR * 2, height: coreR * 2)),
-                 with: .color(Color.white.opacity(0.9 * fade)))
+                 with: .color(Color.white.opacity(0.92 * fade)))
 
-        // 4 · 外环唱片轨道 + 彗尾
+        // ── 8 · 彗尾：只在外环上跑一小段，很细，顶端一颗更小的光
         guard showRing else { return }
-        let ringR = r * 1.24
-        let tilt: CGFloat = 0.30
-        var ring = Path()
-        ring.addEllipse(in: CGRect(x: c.x - ringR, y: c.y - ringR * tilt,
-                                   width: ringR * 2, height: ringR * 2 * tilt))
-        ctx.stroke(ring, with: .color(accent.opacity(0.13 * fade)), lineWidth: 0.6)
-
-        let head = t * 0.34
+        let ringR = R * 1.30
+        let head = t * 0.30
         let squash = CGAffineTransform(translationX: c.x, y: c.y)
             .scaledBy(x: 1, y: tilt)
             .translatedBy(x: -c.x, y: -c.y)
-        for k in 0..<26 {
-            let a0 = head - Double(k) * 0.03
+        for k in 0..<30 {
+            let a0 = head - Double(k) * 0.028
             var seg = Path()
             seg.addArc(center: c, radius: ringR, startAngle: .radians(a0),
-                       endAngle: .radians(a0 + 0.032), clockwise: false)
+                       endAngle: .radians(a0 + 0.030), clockwise: false)
             seg = seg.applying(squash)
-            ctx.stroke(seg, with: .color(Color.white.opacity(0.5 * (1 - Double(k) / 26.0) * fade)),
-                       lineWidth: 1.5)
+            let a = pow(1 - Double(k) / 30.0, 1.6)
+            ctx.stroke(seg, with: .color(Color.white.opacity(0.34 * a * fade)),
+                       lineWidth: 0.9)
         }
         let hp = CGPoint(x: c.x + cos(head) * ringR, y: c.y + sin(head) * ringR * tilt)
-        ctx.fill(Path(ellipseIn: CGRect(x: hp.x - 4, y: hp.y - 4, width: 8, height: 8)),
-                 with: .radialGradient(Gradient(colors: [Color.white, accent.opacity(0.25), .clear]),
-                                       center: hp, startRadius: 0, endRadius: 6))
+        ctx.fill(Path(ellipseIn: CGRect(x: hp.x - 5, y: hp.y - 5, width: 10, height: 10)),
+                 with: .radialGradient(
+                    Gradient(colors: [Color.white.opacity(0.75 * fade), accent.opacity(0.18 * fade), .clear]),
+                    center: hp, startRadius: 0, endRadius: 5))
     }
 }
 

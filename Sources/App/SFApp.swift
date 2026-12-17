@@ -97,49 +97,57 @@ struct SFRoot: View {
     }
 }
 
-// MARK: - 顶部导航（四条极细的线，不是 tab bar）
+// MARK: - 顶部导航
+//
+// 不是一个 tab bar：只有四个词，字距拉开，选中的那个亮着、旁边一颗呼吸的微光点。
+// 没有底框、没有下划线、没有图标 —— 它更像书页上的页码，不像控件。
 
 struct SFNavRow: View {
     var palette: SFPalette
     @Binding var route: SFRoute
 
-    private let items: [(String, String, SFRoute)] = [
-        ("TODAY", "今日", .home),
-        ("SEARCH", "搜索", .search),
-        ("LIBRARY", "曲库", .library),
-        ("MINE", "我的", .me)
+    private let items: [(String, SFRoute)] = [
+        ("今日", .home),
+        ("搜索", .search),
+        ("曲库", .library),
+        ("我的", .me)
     ]
 
     var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 26) {
             ForEach(0..<items.count, id: \.self) { idx in
                 let item = items[idx]
-                let active = isActive(item.2)
+                let active = isActive(item.1)
                 Button {
-                    withAnimation(.easeInOut(duration: 0.28)) { route = item.2 }
+                    withAnimation(.easeInOut(duration: 0.30)) { route = item.1 }
                 } label: {
-                    VStack(spacing: 4) {
-                        Text(item.1)
-                            .font(SFType.serif(12.5, active ? .regular : .light))
-                            .foregroundStyle(active ? palette.inkC : palette.ink2C.opacity(0.75))
-                        Rectangle()
-                            .fill(active ? palette.accentC : Color.clear)
-                            .frame(width: active ? 14 : 0, height: 1)
-                            .shadow(color: palette.accentC, radius: active ? 4 : 0)
+                    HStack(alignment: .center, spacing: 5) {
+                        Text(item.0)
+                            .font(SFType.sans(11.5, active ? .medium : .ultraLight))
+                            .tracking(2.6)
+                            .foregroundStyle(active ? palette.inkC : palette.ink2C.opacity(0.42))
+                        Circle()
+                            .fill(palette.accentC)
+                            .frame(width: active ? 3 : 0, height: active ? 3 : 0)
+                            .shadow(color: palette.accentC.opacity(0.9), radius: active ? 5 : 0)
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 22)
-        .padding(.top, 6)
+        .padding(.top, 4)
         .padding(.bottom, 2)
     }
 
     private func isActive(_ r: SFRoute) -> Bool {
-        if case .playlist = route { return r == .library }
-        return r == route
+        switch (route, r) {
+        case (.home, .home), (.search, .search), (.library, .library), (.me, .me): return true
+        case (.playlist, .library): return true
+        default: return false
+        }
     }
 }
 

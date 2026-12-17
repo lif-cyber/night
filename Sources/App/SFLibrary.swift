@@ -52,9 +52,15 @@ struct SFLibraryView: View {
             SFNavRow(palette: palette, route: $route)
 
             HStack {
-                Text("曲库").font(SFType.serif(40)).foregroundStyle(palette.inkC)
+                Text("曲库")
+                    .font(SFType.serif(44))
+                    .tracking(5.0)
+                    .foregroundStyle(palette.inkC)
                 Spacer()
-                Text("\(albums.count) 张").sfLabel(palette.ink2C, size: 9.5)
+                Text("\(albums.count) 张")
+                    .font(SFType.mono(9.5))
+                    .tracking(2.4)
+                    .foregroundStyle(palette.ink2C.opacity(0.7))
             }
             .padding(.horizontal, 22)
             .padding(.top, 14)
@@ -66,8 +72,10 @@ struct SFLibraryView: View {
             }
             .frame(maxHeight: .infinity)
 
-            Text("左右拨动唱片，轻点进入")
-                .sfLabel(palette.ink2C.opacity(0.75), size: 9)
+            Text("拨 动 唱 片 · 轻 点 进 入")
+                .font(SFType.sans(9, .ultraLight))
+                .tracking(3.4)
+                .foregroundStyle(palette.ink2C.opacity(0.5))
                 .padding(.bottom, 118)
         }
     }
