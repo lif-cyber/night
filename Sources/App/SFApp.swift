@@ -65,18 +65,6 @@ struct SFRoot: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut(duration: 0.3), value: chrome.themeID)
 
-            // 页码轨：四条极短的细线，不是 tab bar，只是「你现在在第几页」
-            VStack {
-                SFPageRail(index: pageIndex.wrappedValue, count: 4, palette: p) { i in
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) {
-                        pageIndex.wrappedValue = i
-                    }
-                }
-                .padding(.top, 2)
-                Spacer()
-            }
-            .allowsHitTesting(true)
-
             // 底部胶囊：全局唯一常驻控件
             VStack {
                 Spacer()
@@ -132,6 +120,27 @@ struct SFRoot: View {
                     withAnimation(.easeInOut(duration: 0.6)) { showLaunch = false }
                     SFChrome.shared.launchSeen = true
                 }
+            }
+        }
+        .onOpenURL { url in
+            // 锁屏实时活动 / 桌面组件的控制链接：night://toggle|next|prev|player
+            guard url.scheme == "night" else { return }
+            switch url.host {
+            case "toggle":
+                if MusicEngine.shared.current == nil {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                        chrome.playerOpen = true
+                    }
+                } else {
+                    MusicEngine.shared.toggle()
+                }
+            case "next": MusicEngine.shared.next()
+            case "prev": MusicEngine.shared.previous()
+            case "player":
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                    chrome.playerOpen = true
+                }
+            default: break
             }
         }
     }

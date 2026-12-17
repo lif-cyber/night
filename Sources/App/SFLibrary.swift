@@ -70,6 +70,10 @@ struct SFLibraryView: View {
                 let w = geo.size.width
                 let h = geo.size.height
                 ZStack {
+                    // 地面：一整片反光的暗色台面 + 椭圆光晕
+                    floorSurface(w: w, h: h)
+                        .allowsHitTesting(false)
+
                     // 光带：三条同心的弧，把唱片串成一圈
                     ribbon(size: CGSize(width: w, height: h))
                         .allowsHitTesting(false)
@@ -77,6 +81,7 @@ struct SFLibraryView: View {
                     // 唱片：沿着环摆开，近大远小
                     let n = max(1, albums.count)
                     let baseR = min(w * 0.44, 210)
+                    let cy = h * 0.46
                     ForEach(0..<n, id: \.self) { i in
                         let th = angle + Double(i) / Double(n) * 2 * .pi
                         let depth = sin(th)
@@ -84,23 +89,48 @@ struct SFLibraryView: View {
                         let y = depth * baseR * 0.26
                         let scale = 0.62 + 0.38 * (depth + 1) / 2
                         let album = albums[i]
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.28)) { route = .playlist(album.id) }
-                        } label: {
-                            ZStack {
+                        let coverURL: URL? = {
+                            guard let c = album.songs.first(where: { !$0.cover.isEmpty })?.cover,
+                                  let u = URL(string: c) else { return nil }
+                            return u
+                        }()
+                        ZStack {
+                            // 台面上的投影
+                            Ellipse()
+                                .fill(Color.black.opacity(0.55 * (0.4 + depth * 0.4)))
+                                .frame(width: 84 * scale, height: 16 * scale)
+                                .blur(radius: 10)
+                                .offset(y: 52 * scale + 10)
+                            // 倒影：球的镜像，压扁、渐隐
+                            if depth > 0.15 {
                                 SFGlassOrb(a: album.a, b: album.b, size: 96 * scale,
-                                           rings: false, inner: 1.2)
-                                Text(album.title)
-                                    .font(SFType.serif(13 * scale))
-                                    .tracking(2.0)
-                                    .foregroundStyle(palette.inkC.opacity(0.95))
-                                    .shadow(color: .black.opacity(0.6), radius: 5)
+                                           rings: false, inner: 0.5, cover: coverURL)
+                                    .scaleEffect(x: 1, y: -0.42)
+                                    .opacity(0.10 * depth)
+                                    .mask(
+                                        LinearGradient(colors: [.black, .clear],
+                                                       startPoint: .top, endPoint: .bottom)
+                                    )
+                                    .offset(y: 58 * scale)
                             }
-                            .opacity(0.45 + 0.55 * (depth + 1) / 2)
-                            .blur(radius: depth < -0.3 ? (1 - depth) * 0.7 : 0)
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.28)) { route = .playlist(album.id) }
+                            } label: {
+                                ZStack {
+                                    SFGlassOrb(a: album.a, b: album.b, size: 96 * scale,
+                                               rings: depth > 0.55, inner: 1.2, cover: coverURL)
+                                    Text(album.title)
+                                        .font(SFType.serif(13 * scale))
+                                        .tracking(2.0)
+                                        .foregroundStyle(palette.inkC.opacity(0.95))
+                                        .shadow(color: .black.opacity(0.75), radius: 6)
+                                }
+                                .opacity(0.45 + 0.55 * (depth + 1) / 2)
+                                .blur(radius: depth < -0.3 ? (1 - depth) * 0.7 : 0)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                        .offset(x: x, y: y)
+                        .offset(x: x, y: cy - h * 0.46 + y)
                         .zIndex(depth)
                     }
 
@@ -152,6 +182,31 @@ struct SFLibraryView: View {
         var idx = Int(((-angle).truncatingRemainder(dividingBy: 2 * .pi) / (2 * .pi)) * Double(n))
         idx = ((idx % n) + n) % n
         return idx
+    }
+
+    /// 反光台面：参考图底部那种光滑地面，光带在上面有一层朦胧倒影
+    private func floorSurface(w: CGFloat, h: CGFloat) -> some View {
+        let baseR = min(w * 0.44, 210)
+        let floorY = h * 0.46 + baseR * 0.34
+        return ZStack {
+            Ellipse()
+                .fill(RadialGradient(colors: [palette.accentC.opacity(0.13),
+                                              palette.accent2C.opacity(0.07),
+                                              .clear],
+                                     center: .center, startRadius: 0, endRadius: w * 0.5))
+                .frame(width: w * 1.05, height: 130)
+                .position(x: w / 2, y: floorY)
+                .blur(radius: 18)
+            Rectangle()
+                .fill(LinearGradient(colors: [.clear,
+                                              Color.white.opacity(0.05),
+                                              palette.accentC.opacity(0.05),
+                                              .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: w * 0.9, height: 1)
+                .position(x: w / 2, y: floorY - 30)
+                .blur(radius: 1.5)
+        }
     }
 
     /// 光带：几条弧线叠出来的「星系带」

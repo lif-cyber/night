@@ -13,6 +13,7 @@ struct SFGlassOrb: View {
     var rings: Bool = true
     var inner: Double = 1.0          // 内部星云强度
     var spin: Double = 1             // 丝状光转动速度
+    var cover: URL? = nil            // 球内嵌入的专辑封面（无则用星云）
 
     var body: some View {
         ZStack {
@@ -38,26 +39,55 @@ struct SFGlassOrb: View {
                 )
                 .frame(width: size, height: size)
                 .overlay(
-                    // 内部星云：几缕模糊的椭圆丝
+                    // 专辑封面：裁成圆形填满球体，再压暗、叠一层玻璃色
+                    Group {
+                        if let cover {
+                            AsyncImage(url: cover) { ph in
+                                switch ph {
+                                case .success(let img):
+                                    img.resizable().scaledToFill()
+                                default:
+                                    RadialGradient(colors: [a.opacity(0.5), b.opacity(0.3), .black],
+                                                   center: UnitPoint(x: 0.4, y: 0.34),
+                                                   startRadius: 1, endRadius: size * 0.62)
+                                }
+                            }
+                            .frame(width: size, height: size)
+                            .clipped()
+                            .overlay(
+                                LinearGradient(colors: [Color.black.opacity(0.10),
+                                                         Color.black.opacity(0.38)],
+                                               startPoint: .top, endPoint: .bottom)
+                            )
+                            .overlay(
+                                RadialGradient(colors: [a.opacity(0.18), .clear],
+                                               center: .center, startRadius: 0, endRadius: size * 0.6)
+                            )
+                        }
+                    }
+                    .clipShape(Circle())
+                )
+                .overlay(
+                    // 内部星云：几缕模糊的椭圆丝（有封面时只留很淡的玻璃光）
                     ZStack {
                         Ellipse()
-                            .stroke(Color.white.opacity(0.30 * inner), lineWidth: size * 0.020)
+                            .stroke(Color.white.opacity((cover == nil ? 0.30 : 0.14) * inner), lineWidth: size * 0.020)
                             .frame(width: size * 0.92, height: size * 0.46)
                             .rotationEffect(.degrees(-24))
                             .blur(radius: size * 0.045)
                         Ellipse()
-                            .stroke(a.opacity(0.55 * inner), lineWidth: size * 0.016)
+                            .stroke(a.opacity((cover == nil ? 0.55 : 0.22) * inner), lineWidth: size * 0.016)
                             .frame(width: size * 0.78, height: size * 0.62)
                             .rotationEffect(.degrees(38))
                             .blur(radius: size * 0.050)
                         Ellipse()
-                            .stroke(b.opacity(0.60 * inner), lineWidth: size * 0.012)
+                            .stroke(b.opacity((cover == nil ? 0.60 : 0.22) * inner), lineWidth: size * 0.012)
                             .frame(width: size * 0.56, height: size * 0.86)
                             .rotationEffect(.degrees(8))
                             .blur(radius: size * 0.055)
                         // 中心核
                         Circle()
-                            .fill(RadialGradient(colors: [Color.white.opacity(0.55), .clear],
+                            .fill(RadialGradient(colors: [Color.white.opacity(cover == nil ? 0.55 : 0.22), .clear],
                                                  center: .center, startRadius: 0, endRadius: size * 0.16))
                             .frame(width: size * 0.34, height: size * 0.34)
                             .blur(radius: size * 0.02)
