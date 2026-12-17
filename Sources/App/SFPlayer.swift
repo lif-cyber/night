@@ -6,6 +6,13 @@ struct SFPlayerView: View {
     @ObservedObject private var chrome = SFChrome.shared
 
     @State private var dragY: CGFloat = 0
+    @State private var showControls = false
+
+    private var rateText: String {
+        let r = engine.rate
+        let t = r == r.rounded() ? String(format: "%.1f", r) : String(format: "%.2f", r)
+        return t + "x"
+    }
 
     /// 用当前封面的主色养这颗球
     private var liveAccent: Color {
@@ -48,6 +55,9 @@ struct SFPlayerView: View {
                 }
         )
         .offset(y: dragY > 0 ? dragY * 0.35 : 0)
+        .sheet(isPresented: $showControls) {
+            SFPlaybackSheet(palette: palette)
+        }
     }
 
     private var playerBody: some View {
@@ -186,6 +196,26 @@ struct SFPlayerView: View {
                     Text(engine.currentFormat.uppercased())
                         .sfLabel(palette.accentC.opacity(0.85), size: 9)
                 }
+                Button {
+                    showControls = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "moon.zzz")
+                            .font(.system(size: 9.5, weight: .light))
+                        Text(engine.sleepDeadline == nil ? "定时" : "定时中")
+                            .sfLabel(engine.sleepDeadline == nil ? palette.ink2C : palette.accentC, size: 9)
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showControls = true
+                } label: {
+                    Text(rateText)
+                        .sfLabel(palette.ink2C, size: 9)
+                }
+                .buttonStyle(.plain)
+
                 if let e = engine.errorText {
                     Text(e)
                         .font(SFType.sans(9))
