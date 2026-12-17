@@ -8,6 +8,11 @@ struct SFHomeView: View {
     @ObservedObject private var lib = Library.shared
     @ObservedObject private var engine = MusicEngine.shared
 
+    private var liveAccent: Color {
+        if let v = UInt32(engine.accentHex, radix: 16) { return Color(hex: v) }
+        return palette.accentC
+    }
+
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
         switch h {
@@ -39,7 +44,7 @@ struct SFHomeView: View {
 
                 // 今日声场
                 ZStack {
-                    SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
+                    SFParticleSphere(accent: liveAccent, accent2: palette.accent2C,
                                  playing: engine.isPlaying, level: 0.55)
                         .frame(height: 300)
                     VStack(spacing: 10) {

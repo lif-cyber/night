@@ -7,6 +7,12 @@ struct SFPlayerView: View {
 
     @State private var dragY: CGFloat = 0
 
+    /// 用当前封面的主色养这颗球
+    private var liveAccent: Color {
+        if let v = UInt32(engine.accentHex, radix: 16) { return Color(hex: v) }
+        return palette.accentC
+    }
+
     var body: some View {
         ZStack {
             SFBackdrop(palette: palette, energy: engine.isPlaying ? 1 : 0.3)
@@ -81,8 +87,9 @@ struct SFPlayerView: View {
 
             // 声场
             ZStack {
-                SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
+                SFParticleSphere(accent: liveAccent, accent2: palette.accent2C,
                              playing: engine.isPlaying, level: min(1, engine.progress + 0.35))
+                    .animation(.easeInOut(duration: 0.8), value: engine.accentHex)
                     .frame(height: 330)
                 if engine.isLoading {
                     ProgressView().tint(palette.accentC).scaleEffect(0.8)

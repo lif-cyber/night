@@ -8,6 +8,8 @@ struct SFMeView: View {
     @ObservedObject private var lib = Library.shared
     @ObservedObject private var chrome = SFChrome.shared
     @ObservedObject private var engine = MusicEngine.shared
+    @ObservedObject private var cache = AudioCache.shared
+    @State private var showOffline = false
 
     private let qualities: [(String, String)] = [("128", "标准"), ("320", "高品"), ("flac", "无损")]
     private let sourceNames: [(String, String)] = [
@@ -136,18 +138,41 @@ struct SFMeView: View {
 
                 // 行
                 VStack(spacing: 0) {
-                    row("离线音乐", detail: AudioCache.shared.sortedEntries.isEmpty ? "还没有" : "\(AudioCache.shared.sortedEntries.count) 首")
+                    Button {
+                        showOffline = true
+                    } label: {
+                        row("离线音乐", detail: cache.sortedEntries.isEmpty ? "还没有" : "\(cache.sortedEntries.count) 首")
+                    }
+                    .buttonStyle(.plain)
                     SFLine(palette: palette)
-                    row("歌词翻译", detail: lib.prefs.showTranslation ? "开" : "关")
+                    Button {
+                        lib.prefs.showTranslation.toggle()
+                        lib.flush()
+                        engine.reloadLyricsTranslation()
+                        SFHaptic.soft()
+                    } label: {
+                        row("歌词翻译", detail: lib.prefs.showTranslation ? "开" : "关")
+                    }
+                    .buttonStyle(.plain)
                     SFLine(palette: palette)
-                    row("动态背景", detail: lib.prefs.dynamicBackground ? "开" : "关")
+                    Button {
+                        lib.prefs.dynamicBackground.toggle()
+                        lib.flush()
+                        SFHaptic.soft()
+                    } label: {
+                        row("动态背景", detail: lib.prefs.dynamicBackground ? "开" : "关")
+                    }
+                    .buttonStyle(.plain)
                     SFLine(palette: palette)
-                    row("版本", detail: "声场 1.0.0")
+                    row("版本", detail: "NIGHT 1.0.0")
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 30)
                 .padding(.bottom, 130)
             }
+        }
+        .sheet(isPresented: $showOffline) {
+            SFOfflineSheet(palette: palette)
         }
     }
 
@@ -186,5 +211,87 @@ struct SFMeView: View {
                 .foregroundStyle(palette.ink2C)
         }
         .padding(.vertical, 15)
+    }
+}
+
+
+// MARK: - 离线音乐
+
+struct SFOfflineSheet: View {
+    var palette: SFPalette
+    @ObservedObject private var cache = AudioCache.shared
+    @ObservedObject private var engine = MusicEngine.shared
+    @Environment(\.dismiss) private var dismiss
+
+    private var songs: [Song] { cache.sortedEntries.map { $0.song } }
+
+    var body: some View {
+        ZStack {
+            SFBackdrop(palette: palette, energy: 0.2)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("离线音乐").font(SFType.serif(26)).foregroundStyle(palette.inkC)
+                    Spacer()
+                    Button("关闭") { dismiss() }
+                        .font(SFType.sans(12))
+                        .foregroundStyle(palette.ink2C)
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 24)
+
+                Text("\(cache.sortedEntries.count) 首 · \(byteText)")
+                    .sfLabel(palette.ink2C, size: 9.5)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 6)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        ForEach(0..<songs.count, id: \.self) { i in
+                            let song = songs[i]
+                            HStack(spacing: 12) {
+                                Button {
+                                    engine.play(songs, startAt: i)
+                                    dismiss()
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(song.name).font(SFType.serif(14.5))
+                                            .foregroundStyle(palette.inkC).lineLimit(1)
+                                        Text(song.artist).font(SFType.sans(10.5))
+                                            .foregroundStyle(palette.ink2C).lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    cache.remove(song)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 11, weight: .light))
+                                        .foregroundStyle(palette.ink2C)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.vertical, 13)
+                            SFLine(palette: palette)
+                        }
+                        if songs.isEmpty {
+                            Text("还没有离线的歌")
+                                .font(SFType.serif(14))
+                                .foregroundStyle(palette.ink2C)
+                                .padding(.top, 30)
+                        }
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 40)
+                }
+            }
+        }
+    }
+
+    private var byteText: String {
+        let total = cache.sortedEntries.reduce(Int64(0)) { $0 + $1.bytes }
+        return ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
     }
 }
