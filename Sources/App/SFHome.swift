@@ -1,5 +1,10 @@
 import SwiftUI
 
+// MARK: - 今日
+//
+// 参考图第一屏：最上是日期，中间一句问候，再往下是一颗玻璃球。
+// 没有任何列表、没有卡片，所有字都居中，只有底部胶囊常驻。
+
 struct SFHomeView: View {
     var palette: SFPalette
     @Binding var route: SFRoute
@@ -16,14 +21,27 @@ struct SFHomeView: View {
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
         switch h {
-        case 0..<5: return "夜深了，还醒着"
-        case 5..<9: return "天刚亮"
+        case 0..<5: return "夜深了"
+        case 5..<9: return "早上好"
         case 9..<12: return "上午好"
-        case 12..<14: return "正午"
-        case 14..<18: return "下午的光在斜"
-        case 18..<21: return "傍晚了"
-        default: return "夜里安静"
+        case 12..<14: return "中午好"
+        case 14..<18: return "下午好"
+        case 18..<21: return "傍晚好"
+        default: return "晚上好"
         }
+    }
+
+    private var dateCN: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy年M月d日 EEEE"
+        return f.string(from: Date())
+    }
+
+    private var subtitle: String {
+        if let s = engine.current { return s.artist.isEmpty ? s.name : s.artist }
+        let h = Calendar.current.component(.hour, from: Date())
+        return h >= 18 || h < 5 ? "让音乐，融入你的夜晚" : "让音乐，跟得上今天"
     }
 
     /// 今日声场的种子词：按时段取，白天不推深夜的歌
@@ -40,194 +58,140 @@ struct SFHomeView: View {
         }
     }
 
-    private var dateLine: String {
-        let now = Date()
-        let cal = Calendar.current
-        let m = cal.component(.month, from: now)
-        let d = cal.component(.day, from: now)
-        let months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"]
-        return "\(months[max(0, min(11, m - 1))]) \(d)"
-    }
+    /// 三个情绪入口：颜色、名字、种子词
+    private let moods: [(String, String, String, UInt32, UInt32)] = [
+        ("深夜", "NIGHT", "深夜 华语", 0x9FE8C8, 0x4B8FA8),
+        ("雨天", "RAIN", "雨天 民谣", 0xFF8FA0, 0xD05A6E),
+        ("通勤", "DRIVE", "通勤 流行", 0xB79CFF, 0x6B5BD6)
+    ]
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 0) {
-                Color.clear.frame(height: 26)
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 26)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(greeting)
-                        .font(SFType.serif(32))
-                        .tracking(2.2)
-                        .foregroundStyle(palette.inkC)
-                    Text(dateLine)
-                        .font(SFType.mono(9))
-                        .tracking(3.4)
-                        .foregroundStyle(palette.ink2C.opacity(0.7))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 22)
-                .padding(.top, 18)
-
-                // 今日声场：球在上，字在下，不压在一起
+            ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
+                    Text(dateCN)
+                        .font(SFType.sans(11, .ultraLight))
+                        .tracking(3.0)
+                        .foregroundStyle(palette.ink2C.opacity(0.8))
+                        .padding(.top, 4)
+
+                    Text(greeting)
+                        .font(SFType.serif(54))
+                        .tracking(7.0)
+                        .foregroundStyle(palette.inkC)
+                        .padding(.top, 14)
+
+                    // 声场球
                     ZStack {
-                        SFParticleSphere(accent: liveAccent, accent2: palette.accent2C,
-                                         playing: engine.isPlaying, level: 0.55)
-                            .frame(height: 316)
-                        Text("今 日 声 场")
-                            .font(SFType.mono(8.5))
-                            .tracking(3.0)
-                            .foregroundStyle(palette.ink2C.opacity(0.55))
-                            .offset(y: -128)
-                    }
-                    .frame(height: 330)
-
-                    VStack(spacing: 9) {
-                        Text(engine.current?.name ?? "等你放进第一首歌")
-                            .font(SFType.serif(24))
-                            .tracking(1.6)
-                            .foregroundStyle(palette.inkC)
-                            .lineLimit(1)
-                            .padding(.horizontal, 36)
-                        if let s = engine.current {
-                            Text(s.artist)
-                                .font(SFType.sans(10.5, .ultraLight))
-                                .tracking(2.4)
-                                .foregroundStyle(palette.ink2C)
-                                .lineLimit(1)
-                        } else {
-                            Text("搜一首歌，或者从曲库里拨一张唱片")
-                                .font(SFType.sans(10.5, .ultraLight))
-                                .tracking(1.4)
-                                .foregroundStyle(palette.ink2C.opacity(0.65))
+                        SFGlassOrb(a: liveAccent, b: palette.accent2C, size: 252)
+                            .scaleEffect(engine.isPlaying ? 1.0 : 0.985)
+                            .animation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true),
+                                       value: engine.isPlaying)
+                        if engine.isLoading {
+                            ProgressView().tint(palette.accentC).scaleEffect(0.7)
                         }
                     }
-                    .padding(.bottom, 10)
-                }
-                .frame(height: 400)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if engine.current != nil {
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
-                            SFChrome.shared.playerOpen = true
-                        }
-                    } else {
-                        // 今日声场：点进去直接开播（搜完第一批就自动放）
-                        store.run(todaySeed)
-                        withAnimation { route = .search }
-                    }
-                }
-
-                // 三个情绪入口
-                HStack(spacing: 16) {
-                    SFMoodOrb(title: "深夜", sub: "NIGHT", a: palette.accent2C, b: palette.accentC,
-                              palette: palette) {
-                        store.run("深夜 华语")
-                        withAnimation { route = .search }
-                    }
-                    SFMoodOrb(title: "雨天", sub: "RAIN", a: palette.accentC, b: palette.accent2C,
-                              palette: palette) {
-                        store.run("雨天 民谣")
-                        withAnimation { route = .search }
-                    }
-                    SFMoodOrb(title: "通勤", sub: "DRIVE", a: palette.ink2C, b: palette.accentC,
-                              palette: palette) {
-                        store.run("通勤 流行")
-                        withAnimation { route = .search }
-                    }
-                }
-                .padding(.horizontal, 22)
-                .padding(.bottom, 26)
-
-                // 最近
-                if !lib.recent.isEmpty {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack {
-                            Text("最近听过").sfLabel(palette.ink2C, size: 9.5)
-                            Spacer()
-                            Text("\(lib.recent.count)")
-                                .font(SFType.serif(12))
-                                .foregroundStyle(palette.ink2C)
-                        }
-                        .padding(.bottom, 10)
-
-                        ForEach(0..<min(6, lib.recent.count), id: \.self) { i in
-                            let song = lib.recent[i]
-                            SFSongLine(song: song, palette: palette, index: i,
-                                       active: engine.current?.dedupeKey == song.dedupeKey) {
-                                engine.play(lib.recent, startAt: i)
-                                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
-                                    SFChrome.shared.playerOpen = true
-                                }
+                    .frame(height: 320)
+                    .padding(.top, 26)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if engine.current != nil {
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                                SFChrome.shared.playerOpen = true
                             }
-                            SFLine(palette: palette)
+                        } else {
+                            store.run(todaySeed)
                         }
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 150)
-                } else {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("还没有听过什么").font(SFType.serif(16)).foregroundStyle(palette.inkC)
-                        Text("搜一首歌，或者从曲库里拨一张唱片。")
-                            .font(SFType.sans(12))
-                            .foregroundStyle(palette.ink2C)
+
+                    Text("今 日 声 场")
+                        .font(SFType.serif(17))
+                        .tracking(5.0)
+                        .foregroundStyle(palette.inkC.opacity(0.92))
+
+                    Text(subtitle)
+                        .font(SFType.sans(11.5, .ultraLight))
+                        .tracking(2.2)
+                        .foregroundStyle(palette.ink2C.opacity(0.8))
+                        .padding(.top, 9)
+                        .lineLimit(1)
+                        .padding(.horizontal, 30)
+
+                    // 三个情绪入口
+                    HStack(spacing: 18) {
+                        ForEach(0..<moods.count, id: \.self) { i in
+                            let m = moods[i]
+                            Button {
+                                store.run(m.2)
+                                withAnimation { route = .search }
+                            } label: {
+                                VStack(spacing: 10) {
+                                    SFGlassOrb(a: Color(hex: m.3), b: Color(hex: m.4),
+                                               size: 72, rings: false, inner: 1.35)
+                                        .frame(width: 86, height: 86)
+                                    Text(m.0)
+                                        .font(SFType.serif(11.5))
+                                        .tracking(4.0)
+                                        .foregroundStyle(palette.inkC.opacity(0.62))
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 150)
+                    .padding(.top, 34)
+                    .padding(.bottom, 160)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
     }
 }
 
-/// 一行歌：序号 / 频谱指纹 / 细宋体歌名 / 时长
+/// 一行歌：序号 / 歌名 / 艺人 / 右侧光谱（或时长）
 struct SFSongLine: View {
     var song: Song
     var palette: SFPalette
     var index: Int? = nil
     var showIndex: Bool = true
     var active: Bool = false
-    /// 搜索结果行用可拖的光谱条，普通列表用静态指纹
+    /// 搜索结果行用可拖的光谱条，普通列表给时长
     var scrub: ((Double) -> Void)? = nil
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
                 if showIndex, let i = index {
                     Text(String(format: "%02d", i + 1))
-                        .font(SFType.mono(9.5))
-                        .foregroundStyle(palette.ink2C.opacity(0.6))
-                        .frame(width: 20, alignment: .leading)
+                        .font(SFType.mono(11))
+                        .foregroundStyle(active ? palette.accentC : palette.ink2C.opacity(0.55))
+                        .frame(width: 24, alignment: .leading)
                 }
-                if active {
-                    Circle()
-                        .fill(palette.accentC)
-                        .frame(width: 3.5, height: 3.5)
-                        .shadow(color: palette.accentC, radius: 6)
-                }
-                if let scrub {
-                    SFSpectralBar(song: song, palette: palette, onSeek: scrub)
-                } else {
-                    SFFingerprint(seed: song.name, color: palette.accentC)
-                }
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(song.name)
-                        .font(SFType.serif(14.5))
+                        .font(SFType.serif(16))
+                        .tracking(0.8)
                         .foregroundStyle(active ? palette.accentC : palette.inkC)
                         .lineLimit(1)
                     Text(song.artist.isEmpty ? "未知" : song.artist)
-                        .font(SFType.sans(10.5))
-                        .foregroundStyle(palette.ink2C)
+                        .font(SFType.sans(10.5, .ultraLight))
+                        .tracking(0.8)
+                        .foregroundStyle(palette.ink2C.opacity(0.85))
                         .lineLimit(1)
                 }
-                Spacer(minLength: 6)
-                Text(SFTime.mmss(song.duration))
-                    .font(SFType.mono(9.5))
-                    .foregroundStyle(palette.ink2C.opacity(0.7))
+                Spacer(minLength: 8)
+                if let scrub {
+                    SFRainbowSpectrum(song: song, palette: palette, onSeek: scrub)
+                } else {
+                    Text(SFTime.mmss(song.duration))
+                        .font(SFType.mono(10.5))
+                        .foregroundStyle(palette.ink2C.opacity(0.65))
+                }
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 15)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

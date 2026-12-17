@@ -166,37 +166,33 @@ struct SFCapsule: View {
     private var hasSong: Bool { engine.current != nil }
 
     var body: some View {
-        HStack(spacing: 13) {
-            // 微缩声场：一颗 30pt 的球，光从里面透出来
-            SFParticleSphere(accent: palette.accentC, accent2: palette.accent2C,
-                             playing: engine.isPlaying, level: 0.6, showRing: false)
-                .frame(width: 34, height: 34)
-                .clipShape(Circle())
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
+        HStack(spacing: 12) {
+            // 左边的微缩玻璃球
+            SFGlassOrb(a: palette.accentC, b: palette.accent2C, size: 34, rings: false, inner: 1.4)
+                .frame(width: 44, height: 44)
+                .offset(x: -2)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(engine.current?.name ?? "还没有在放")
-                    .font(SFType.serif(13.5, .regular))
-                    .tracking(0.6)
+                    .font(SFType.serif(15))
+                    .tracking(0.8)
                     .foregroundStyle(hasSong ? palette.inkC : palette.ink2C.opacity(0.85))
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(SFType.mono(8.5))
-                    .tracking(2.0)
+                    .font(SFType.sans(9.5, .ultraLight))
+                    .tracking(1.6)
                     .foregroundStyle(palette.ink2C.opacity(0.75))
                     .lineLimit(1)
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
 
-            Button(action: onLyric) {
-                Text("词")
-                    .font(SFType.sans(10.5, .ultraLight))
-                    .foregroundStyle(palette.ink2C)
-                    .frame(width: 26, height: 26)
-                    .overlay(Circle().strokeBorder(palette.glassStroke.opacity(0.7), lineWidth: 0.5))
+            // 一条液面的缩影，兼进度
+            SFWaveLine(palette: palette, progress: engine.progress, height: 16,
+                       amplitude: 2.2, animated: engine.isPlaying) { f in
+                engine.seek(to: f * engine.duration)
             }
-            .buttonStyle(.plain)
+            .frame(width: 66)
 
             Button {
                 engine.toggle()
@@ -204,72 +200,68 @@ struct SFCapsule: View {
             } label: {
                 ZStack {
                     Circle()
-                        .fill(Color.white.opacity(palette.isLight ? 0.5 : 0.07))
+                        .fill(.ultraThinMaterial)
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
-                        .shadow(color: palette.accentC.opacity(0.35), radius: 8)
+                        .shadow(color: palette.accentC.opacity(0.30), radius: 10)
                     Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 10.5, weight: .light))
                         .foregroundStyle(palette.inkC)
                 }
-                .frame(width: 31, height: 31)
+                .frame(width: 32, height: 32)
             }
             .buttonStyle(.plain)
         }
-        .padding(.leading, 9)
+        .padding(.leading, 8)
         .padding(.trailing, 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, 7)
         .background {
-            // 液态玻璃：底色 → 左端一团被歌染色的光 → 材质 → 顶部高光
             ZStack {
-                Capsule(style: .continuous).fill(palette.isLight ? Color.white.opacity(0.72) : palette.bgTop.opacity(0.55))
-                RadialGradient(colors: [palette.accentC.opacity(0.16), .clear],
-                               center: UnitPoint(x: 0.08, y: 0.5),
-                               startRadius: 2, endRadius: 130)
-                    .clipShape(Capsule(style: .continuous))
                 Capsule(style: .continuous).fill(.ultraThinMaterial)
-                    .opacity(0.8)
+                Capsule(style: .continuous).fill(palette.bgTop.opacity(palette.isLight ? 0.30 : 0.55))
+                RadialGradient(colors: [palette.accentC.opacity(0.16), .clear],
+                               center: UnitPoint(x: 0.10, y: 0.5),
+                               startRadius: 2, endRadius: 120)
+                    .clipShape(Capsule(style: .continuous))
             }
         }
         .overlay(alignment: .top) {
             Capsule(style: .continuous)
                 .strokeBorder(
-                    LinearGradient(colors: [Color.white.opacity(0.30), Color.white.opacity(0.04)],
+                    LinearGradient(colors: [Color.white.opacity(0.34), Color.white.opacity(0.03)],
                                    startPoint: .top, endPoint: .bottom),
                     lineWidth: 0.6)
                 .mask(Capsule(style: .continuous).padding(.bottom, 1))
         }
         .overlay(alignment: .bottomLeading) {
-            // 液态进度：贴着底边的一根发光线，前面带一点拖尾
             GeometryReader { geo in
                 let w = geo.size.width
                 let f = max(0, min(1, engine.progress))
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.04)).frame(height: 1)
+                    Capsule().fill(Color.white.opacity(0.05)).frame(height: 1)
                     Capsule()
                         .fill(LinearGradient(colors: [palette.accentC.opacity(0.0),
-                                                      palette.accentC.opacity(0.75),
+                                                      palette.accentC.opacity(0.8),
                                                       palette.accent2C.opacity(0.95)],
                                              startPoint: .leading, endPoint: .trailing))
                         .frame(width: max(0, w * f), height: 1)
                         .shadow(color: palette.accentC.opacity(0.8), radius: 5)
                     Circle()
                         .fill(Color.white.opacity(0.95))
-                        .frame(width: 2.6, height: 2.6)
+                        .frame(width: 2.4, height: 2.4)
                         .shadow(color: palette.accentC, radius: 4)
-                        .offset(x: max(0, w * f - 1.3))
+                        .offset(x: max(0, w * f - 1.2))
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 30)
             .padding(.bottom, 1.5)
             .allowsHitTesting(false)
         }
         .overlay(Capsule(style: .continuous).strokeBorder(palette.glassStroke.opacity(0.8), lineWidth: 0.55))
         .shadow(color: .black.opacity(palette.isLight ? 0.12 : 0.55), radius: 26, y: 12)
         .shadow(color: palette.accentC.opacity(0.10), radius: 18, y: 2)
-        .offset(x: min(0, drag) * 0.22, y: -min(0, drag) * 0.14)
+        .offset(x: min(0, drag) * 0.22)
         .overlay(
-            // 长按收藏时，整颗胶囊的外环由虚变实
             Capsule(style: .continuous)
                 .strokeBorder(palette.accentC.opacity(flash ? 0.85 : 0), lineWidth: 1)
                 .shadow(color: palette.accentC.opacity(flash ? 0.7 : 0), radius: 12)
@@ -290,7 +282,6 @@ struct SFCapsule: View {
             DragGesture(minimumDistance: 10)
                 .onChanged { v in
                     drag = v.translation.width
-                    // 左滑切歌：滑过 60 就切一次，切完锁住，避免一路滑一路跳
                     if v.translation.width < -60, !didSwipe {
                         didSwipe = true
                         engine.next()

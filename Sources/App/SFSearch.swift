@@ -70,62 +70,16 @@ struct SFSearchView: View {
     @ObservedObject private var lib = Library.shared
     @ObservedObject private var engine = MusicEngine.shared
     @State private var text = ""
-    @State private var ripple = false
+    @State private var typed = false
     @FocusState private var focused: Bool
+
+    private var suggestions: [String] {
+        ["雨天", "深夜开车", "想安静一会", "来点复古的", "八九十年代 粤语"]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: 26)
-
-            // 液态横线，没有输入框
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) {
-                    TextField("", text: $text, prompt: Text("想听什么").foregroundStyle(palette.ink2C.opacity(0.55)))
-                        .textFieldStyle(.plain)
-                        .font(SFType.serif(31))
-                        .tracking(2.0)
-                        .foregroundStyle(palette.inkC)
-                        .focused($focused)
-                        .submitLabel(.search)
-                        .onSubmit {
-                            store.run(text)
-                            ripple = true
-                            withAnimation(.easeOut(duration: 0.55)) { ripple = false }
-                        }
-                        .onChange(of: text) { v in
-                            if v.isEmpty { store.results = [] }
-                        }
-                    if !text.isEmpty {
-                        Button {
-                            text = ""
-                            store.results = []
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(palette.ink2C)
-                                .frame(width: 26, height: 26)
-                                .background(Circle().fill(palette.glassFill))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.bottom, 12)
-
-                // 会亮的一条线
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(palette.hair).frame(height: 1)
-                    Rectangle()
-                        .fill(LinearGradient(colors: [palette.accentC, palette.accent2C],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .frame(width: ripple ? 190 : (focused ? 96 : 34), height: 1)
-                        .shadow(color: palette.accentC, radius: 6)
-                        .animation(.spring(response: 0.5, dampingFraction: 0.8), value: focused)
-                }
-            }
-            .padding(.horizontal, 22)
-            .padding(.top, 16)
-            .padding(.bottom, 18)
-
             if store.results.isEmpty {
                 emptyState
             } else {
@@ -137,76 +91,81 @@ struct SFSearchView: View {
         }
     }
 
-    // MARK: 空态：意图气泡
+    // MARK: 空态：一句大标题 + 一条液面 + 几团飘着的意图
 
     private var emptyState: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 26) {
-                if store.running {
-                    HStack(spacing: 8) {
-                        ProgressView().tint(palette.accentC).scaleEffect(0.7)
-                        Text("正在听 \(store.sourceDone)/\(store.sourceTotal) 个音源")
-                            .sfLabel(palette.ink2C, size: 9.5)
-                    }
+        VStack(spacing: 0) {
+            TextField("", text: $text, prompt: Text("想听什么").foregroundStyle(palette.inkC.opacity(0.85)))
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.center)
+                .font(SFType.serif(46))
+                .tracking(6)
+                .foregroundStyle(palette.inkC)
+                .focused($focused)
+                .submitLabel(.search)
+                .padding(.horizontal, 26)
+                .padding(.top, 26)
+                .onSubmit {
+                    store.run(text)
+                    typed = true
+                }
+                .onChange(of: text) { v in
+                    if v.isEmpty { store.results = [] }
                 }
 
-                if !lib.topSearchWords(10).isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("你最近找过").sfLabel(palette.ink2C, size: 9.5)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 9)],
-                                  alignment: .leading, spacing: 9) {
-                            ForEach(lib.topSearchWords(10), id: \.self) { w in
-                                bubble(w)
-                            }
-                        }
-                    }
-                }
+            SFWaveLine(palette: palette, progress: focused ? 1 : 0.22, height: 30, amplitude: 6)
+                .padding(.horizontal, 18)
+                .padding(.top, 4)
+                .allowsHitTesting(false)
 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("也可以试试").sfLabel(palette.ink2C, size: 9.5)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 9)],
-                              alignment: .leading, spacing: 9) {
-                        ForEach(["深夜 爵士", "八九十年代 粤语", "钢琴 无人声", "雨天 民谣", "城市 电子"], id: \.self) { w in
-                            bubble(w)
-                        }
-                    }
-                }
-
-                if !store.query.isEmpty {
-                    Text("「\(store.query)」没有找到结果")
-                        .font(SFType.serif(14))
+            if store.running {
+                HStack(spacing: 8) {
+                    ProgressView().tint(palette.accentC).scaleEffect(0.65)
+                    Text("正在听 \(store.sourceDone)/\(store.sourceTotal) 个音源")
+                        .font(SFType.sans(10, .ultraLight))
+                        .tracking(1.6)
                         .foregroundStyle(palette.ink2C)
                 }
+                .padding(.top, 18)
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 140)
+
+            GeometryReader { geo in
+                let w = geo.size.width
+                ZStack {
+                    // 参考图里气泡是斜着散开的，不是网格
+                    bubble(suggestions[0], wide: false)
+                        .offset(x: -w * 0.18, y: -110)
+                    bubble(suggestions[1], wide: true)
+                        .offset(x: w * 0.14, y: -18)
+                    bubble(suggestions[2], wide: true)
+                        .offset(x: -w * 0.10, y: 86)
+                    bubble(suggestions[3], wide: true)
+                        .offset(x: w * 0.12, y: 186)
+                    if !lib.topSearchWords(4).isEmpty {
+                        bubble(lib.topSearchWords(4)[0], wide: false)
+                            .offset(x: w * 0.26, y: -170)
+                            .opacity(0.85)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .padding(.bottom, 150)
+
+            if !store.query.isEmpty {
+                Text("「\(store.query)」没有找到结果")
+                    .font(SFType.serif(13))
+                    .foregroundStyle(palette.ink2C)
+                    .padding(.bottom, 120)
+            }
         }
     }
 
-    private func bubble(_ w: String) -> some View {
-        Button {
+    private func bubble(_ w: String, wide: Bool) -> some View {
+        SFNebulaBubble(text: w, palette: palette, wide: wide) {
             text = w
             store.run(w)
-        } label: {
-            Text(w)
-                .font(SFType.serif(13))
-                .tracking(1.2)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(palette.inkC.opacity(0.92))
-                .padding(.horizontal, 15)
-                .padding(.vertical, 9)
-                .background(Capsule().fill(palette.glassFill))
-                .overlay(
-                    Capsule().strokeBorder(
-                        LinearGradient(colors: [Color.white.opacity(0.22),
-                                                palette.accentC.opacity(0.10),
-                                                Color.white.opacity(0.03)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 0.6)
-                )
+            typed = true
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: 结果
@@ -214,49 +173,86 @@ struct SFSearchView: View {
     private var resultList: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                // 最佳匹配：先给一首能立刻放
-                if let best = store.results.first {
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack {
-                            Text("最佳匹配").sfLabel(palette.ink2C, size: 9.5)
-                            Spacer()
-                            Text(store.running ? "仍在继续听…" : "\(store.results.count) 条")
-                                .sfLabel(palette.ink2C.opacity(0.7), size: 9)
-                        }
-                        Text(best.name)
-                            .font(SFType.serif(30))
-                            .foregroundStyle(palette.inkC)
-                            .lineLimit(2)
-                        Text(best.artist.isEmpty ? "未知艺术家" : best.artist)
-                            .font(SFType.sans(11.5))
-                            .tracking(1.6)
-                            .foregroundStyle(palette.ink2C)
-
-                        Button {
-                            engine.play(store.results, startAt: 0)
-                            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
-                                SFChrome.shared.playerOpen = true
-                            }
-                        } label: {
-                            HStack(spacing: 9) {
-                                Image(systemName: "play.fill").font(.system(size: 11))
-                                Text("就放这首").font(SFType.serif(13.5))
-                            }
-                            .foregroundStyle(palette.isLight ? Color.white : palette.bgTop)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 11)
-                            .background(Capsule().fill(
-                                LinearGradient(colors: [palette.accentC, palette.accent2C.opacity(0.85)],
-                                               startPoint: .leading, endPoint: .trailing)))
-                            .shadow(color: palette.accentC.opacity(0.35), radius: 16, y: 6)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.bottom, 26)
-                    SFLine(palette: palette)
+                if !store.query.isEmpty {
+                    Text("搜索关键词：\(store.query)")
+                        .font(SFType.sans(10, .ultraLight))
+                        .tracking(1.8)
+                        .foregroundStyle(palette.ink2C.opacity(0.7))
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 2)
                 }
 
-                ForEach(1..<max(1, store.results.count), id: \.self) { i in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("搜索结果")
+                            .font(SFType.serif(34))
+                            .tracking(3.0)
+                            .foregroundStyle(palette.inkC)
+                        Text(store.running ? "仍在继续听…" : "共 \(store.results.count) 首歌曲")
+                            .font(SFType.sans(10.5, .ultraLight))
+                            .tracking(1.6)
+                            .foregroundStyle(palette.ink2C.opacity(0.8))
+                    }
+                    Spacer()
+                    Button {
+                        text = ""
+                        store.results = []
+                    } label: {
+                        Text("重搜")
+                            .font(SFType.sans(10, .ultraLight))
+                            .tracking(2)
+                            .foregroundStyle(palette.ink2C)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
+
+                // 最佳匹配：一颗球 + 标题 + 一句词，就在原地开播
+                if let best = store.results.first {
+                    Button {
+                        engine.play(store.results, startAt: 0)
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                            SFChrome.shared.playerOpen = true
+                        }
+                    } label: {
+                        ZStack {
+                            SFGlassOrb(a: palette.accentC, b: palette.accent2C, size: 118)
+                                .frame(width: 190, height: 150)
+                                .offset(x: -78)
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text(best.name)
+                                    .font(SFType.serif(30))
+                                    .tracking(1.6)
+                                    .foregroundStyle(palette.inkC)
+                                    .lineLimit(2)
+                                Text(best.artist.isEmpty ? "未知艺术家" : best.artist)
+                                    .font(SFType.sans(11, .ultraLight))
+                                    .tracking(2.0)
+                                    .foregroundStyle(palette.ink2C)
+                                Text("轻点，就在这里放")
+                                    .font(SFType.sans(9.5, .ultraLight))
+                                    .tracking(1.4)
+                                    .foregroundStyle(palette.accentC.opacity(0.75))
+                            }
+                            .padding(.leading, 96)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(height: 170)
+                        .padding(.horizontal, 10)
+                    }
+                    .buttonStyle(.plain)
+
+                    Text("最 佳 匹 配")
+                        .font(SFType.serif(11))
+                        .tracking(3.0)
+                        .foregroundStyle(palette.ink2C.opacity(0.8))
+                        .padding(.horizontal, 24)
+                        .padding(.top, 4)
+                        .padding(.bottom, 8)
+                }
+
+                ForEach(0..<store.results.count, id: \.self) { i in
                     let song = store.results[i]
                     SFSongLine(song: song, palette: palette, index: i,
                                active: engine.current?.dedupeKey == song.dedupeKey,
@@ -281,11 +277,10 @@ struct SFSearchView: View {
                             SFChrome.shared.playerOpen = true
                         }
                     }
-                    SFLine(palette: palette)
+                    Rectangle().fill(palette.hair).frame(height: 0.5)
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 140)
+            .padding(.bottom, 150)
         }
     }
 }

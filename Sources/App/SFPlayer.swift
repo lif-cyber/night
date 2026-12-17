@@ -1,5 +1,9 @@
 import SwiftUI
 
+// MARK: - 播放页
+//
+// 参考图：一颗球、一句大字、一条液面。控制全部是细线图标。
+
 struct SFPlayerView: View {
     var palette: SFPalette
     @ObservedObject private var engine = MusicEngine.shared
@@ -8,18 +12,6 @@ struct SFPlayerView: View {
     @State private var dragY: CGFloat = 0
     @State private var showControls = false
 
-    private var sleepLabel: String {
-        guard engine.sleepDeadline != nil else { return "定时" }
-        return "定时中"
-    }
-
-    private var rateText: String {
-        let r = engine.rate
-        let t = r == r.rounded() ? String(format: "%.1f", r) : String(format: "%.2f", r)
-        return t + "x"
-    }
-
-    /// 用当前封面的主色养这颗球
     private var liveAccent: Color {
         if let v = UInt32(engine.accentHex, radix: 16) { return Color(hex: v) }
         return palette.accentC
@@ -67,75 +59,69 @@ struct SFPlayerView: View {
 
     private var playerBody: some View {
         VStack(spacing: 0) {
-            // 顶栏
             HStack {
                 Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
-                        chrome.playerOpen = false
-                    }
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { chrome.playerOpen = false }
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 14, weight: .light))
+                        .font(.system(size: 14, weight: .ultraLight))
                         .foregroundStyle(palette.ink2C)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 34)
                 }
                 .buttonStyle(.plain)
+
                 Spacer()
-                Text("NOW PLAYING").sfLabel(palette.ink2C, size: 9.5)
+
+                Text("N O W   P L A Y I N G")
+                    .font(SFType.mono(8))
+                    .tracking(3.0)
+                    .foregroundStyle(palette.ink2C.opacity(0.65))
+
                 Spacer()
+
                 Button {
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
-                        chrome.queueOpen = true
-                    }
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { chrome.queueOpen = true }
                 } label: {
                     Image(systemName: "list.bullet")
-                        .font(.system(size: 14, weight: .light))
+                        .font(.system(size: 13, weight: .ultraLight))
                         .foregroundStyle(palette.ink2C)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 34)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
 
             Spacer(minLength: 0)
 
-            // 声场
-            ZStack {
-                SFParticleSphere(accent: liveAccent, accent2: palette.accent2C,
-                             playing: engine.isPlaying, level: min(1, engine.progress + 0.35))
-                    .animation(.easeInOut(duration: 0.8), value: engine.accentHex)
-                    .frame(height: 330)
-                if engine.isLoading {
-                    ProgressView().tint(palette.accentC).scaleEffect(0.8)
+            SFGlassOrb(a: liveAccent, b: palette.accent2C, size: 258)
+                .animation(.easeInOut(duration: 0.9), value: engine.accentHex)
+                .frame(height: 320)
+                .onTapGesture {
+                    withAnimation(.easeInOut(duration: 0.35)) { chrome.immersiveLyric = true }
                 }
-            }
-            .frame(height: 340)
-            .onTapGesture {
-                withAnimation(.easeInOut(duration: 0.35)) { chrome.immersiveLyric = true }
-            }
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 6) {
+            VStack(spacing: 9) {
                 Text(engine.current?.name ?? "还没有在放")
-                    .font(SFType.serif(27))
-                    .tracking(2.0)
+                    .font(SFType.serif(30))
+                    .tracking(3.0)
                     .foregroundStyle(palette.inkC)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                Text(engine.current?.artist ?? "—")
-                    .font(SFType.sans(10.5, .ultraLight))
-                    .tracking(2.6)
-                    .foregroundStyle(palette.ink2C)
+                Text(engine.current == nil ? "—" : "歌手：\(engine.current!.artist)")
+                    .font(SFType.sans(11, .ultraLight))
+                    .tracking(1.8)
+                    .foregroundStyle(palette.ink2C.opacity(0.85))
                     .lineLimit(1)
             }
-            .padding(.horizontal, 34)
-            .padding(.bottom, 22)
+            .padding(.horizontal, 30)
+            .padding(.bottom, 20)
 
-            // 液态进度
-            VStack(spacing: 6) {
-                SFLiquidProgress(value: engine.progress, palette: palette) { f in
+            // 液面进度
+            VStack(spacing: 2) {
+                SFWaveLine(palette: palette, progress: engine.progress, height: 30, amplitude: 4.5) { f in
                     engine.seek(to: f * engine.duration)
                 }
                 HStack {
@@ -144,42 +130,43 @@ struct SFPlayerView: View {
                     Text(SFTime.mmss(max(0, engine.duration - engine.time)))
                 }
                 .font(SFType.mono(9.5))
-                .foregroundStyle(palette.ink2C.opacity(0.8))
+                .foregroundStyle(palette.ink2C.opacity(0.7))
             }
-            .padding(.horizontal, 30)
+            .padding(.horizontal, 26)
 
-            // 传输
-            HStack(spacing: 40) {
-                Button { engine.previous() } label: {
+            // 传输：三个细图标
+            HStack(spacing: 54) {
+                Button { engine.previous(); SFHaptic.soft() } label: {
                     Image(systemName: "backward.end")
-                        .font(.system(size: 18, weight: .light))
-                        .foregroundStyle(palette.inkC)
+                        .font(.system(size: 17, weight: .ultraLight))
+                        .foregroundStyle(palette.inkC.opacity(0.9))
                 }
                 .buttonStyle(.plain)
 
-                Button { engine.toggle() } label: {
+                Button { engine.toggle(); SFHaptic.tap() } label: {
                     ZStack {
                         Circle()
-                            .fill(palette.glassFill)
-                            .frame(width: 66, height: 66)
-                            .overlay(Circle().strokeBorder(palette.glassStroke, lineWidth: 0.8))
+                            .fill(.ultraThinMaterial)
+                            .frame(width: 62, height: 62)
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6))
+                            .shadow(color: palette.accentC.opacity(0.25), radius: 16)
                         Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 22, weight: .regular))
+                            .font(.system(size: 19, weight: .light))
                             .foregroundStyle(palette.inkC)
                     }
                 }
                 .buttonStyle(.plain)
 
-                Button { engine.next() } label: {
+                Button { engine.next(); SFHaptic.soft() } label: {
                     Image(systemName: "forward.end")
-                        .font(.system(size: 18, weight: .light))
-                        .foregroundStyle(palette.inkC)
+                        .font(.system(size: 17, weight: .ultraLight))
+                        .foregroundStyle(palette.inkC.opacity(0.9))
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.top, 26)
+            .padding(.top, 22)
 
-            // 底栏：三件可点的东西 + 一个不可点的模式。不加框，只有细字
+            // 四个细字入口
             HStack(spacing: 0) {
                 if let song = engine.current {
                     let fav = Library.shared.isFavorite(song)
@@ -187,44 +174,39 @@ struct SFPlayerView: View {
                         _ = Library.shared.toggleFavorite(song)
                         SFHaptic.tap()
                     } label: {
-                        VStack(spacing: 5) {
-                            Image(systemName: fav ? "heart.fill" : "heart")
-                                .font(.system(size: 12, weight: .ultraLight))
-                                .foregroundStyle(fav ? palette.accentC : palette.ink2C)
-                            Text(fav ? "已收藏" : "收藏")
-                                .font(SFType.sans(9, .ultraLight))
-                                .tracking(1.6)
-                                .foregroundStyle(fav ? palette.accentC : palette.ink2C.opacity(0.8))
-                        }
+                        Text(fav ? "已收藏" : "收藏")
+                            .font(SFType.sans(9.5, .ultraLight))
+                            .tracking(2.4)
+                            .foregroundStyle(fav ? palette.accentC : palette.ink2C)
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: .infinity)
                 }
 
                 Button { showControls = true } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: "moon.zzz")
-                            .font(.system(size: 12, weight: .ultraLight))
-                            .foregroundStyle(engine.sleepDeadline == nil ? palette.ink2C : palette.accentC)
-                        Text(sleepLabel)
-                            .font(SFType.sans(9, .ultraLight))
-                            .tracking(1.6)
-                            .foregroundStyle(engine.sleepDeadline == nil ? palette.ink2C.opacity(0.8) : palette.accentC)
-                    }
+                    Text(engine.sleepDeadline == nil ? "定时" : "定时中")
+                        .font(SFType.sans(9.5, .ultraLight))
+                        .tracking(2.4)
+                        .foregroundStyle(engine.sleepDeadline == nil ? palette.ink2C : palette.accentC)
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
 
                 Button { showControls = true } label: {
-                    VStack(spacing: 5) {
-                        Text(rateText)
-                            .font(SFType.mono(11))
-                            .foregroundStyle(abs(engine.rate - 1) < 0.01 ? palette.ink2C : palette.accentC)
-                        Text("倍速")
-                            .font(SFType.sans(9, .ultraLight))
-                            .tracking(1.6)
-                            .foregroundStyle(palette.ink2C.opacity(0.8))
-                    }
+                    Text(rateText)
+                        .font(SFType.mono(9.5))
+                        .foregroundStyle(abs(engine.rate - 1) < 0.01 ? palette.ink2C : palette.accentC)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.35)) { chrome.immersiveLyric = true }
+                } label: {
+                    Text("歌词")
+                        .font(SFType.sans(9.5, .ultraLight))
+                        .tracking(2.4)
+                        .foregroundStyle(palette.ink2C)
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
@@ -235,28 +217,30 @@ struct SFPlayerView: View {
                     engine.mode = all[(i + 1) % all.count]
                     SFHaptic.soft()
                 } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: engine.mode.icon)
-                            .font(.system(size: 12, weight: .ultraLight))
-                            .foregroundStyle(palette.ink2C)
-                        Text(engine.mode.label)
-                            .font(SFType.sans(9, .ultraLight))
-                            .tracking(1.6)
-                            .foregroundStyle(palette.ink2C.opacity(0.8))
-                    }
+                    Text(engine.mode.label)
+                        .font(SFType.sans(9.5, .ultraLight))
+                        .tracking(2.0)
+                        .foregroundStyle(palette.ink2C)
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 30)
-            .padding(.top, 22)
-            .padding(.bottom, 34)
+            .padding(.horizontal, 25)
+            .padding(.top, 24)
+            .padding(.bottom, 40)
         }
+    }
+
+    private var rateText: String {
+        let r = engine.rate
+        let t = r == r.rounded() ? String(format: "%.1f", r) : String(format: "%.2f", r)
+        return t + "x"
     }
 }
 
 // MARK: - 沉浸歌词
+//
+// 参考图：整屏只剩字，唱到那行是白的，上下都埋进黑里。
 
 struct SFLyricView: View {
     var palette: SFPalette
@@ -270,216 +254,227 @@ struct SFLyricView: View {
                     withAnimation(.easeInOut(duration: 0.3)) { chrome.immersiveLyric = false }
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 14, weight: .light))
+                        .font(.system(size: 14, weight: .ultraLight))
                         .foregroundStyle(palette.ink2C)
-                        .frame(width: 40, height: 34)
+                        .frame(width: 44, height: 34)
                 }
                 .buttonStyle(.plain)
                 Spacer()
-                Text("LYRICS").sfLabel(palette.ink2C, size: 9.5)
+                Text("L Y R I C S")
+                    .font(SFType.mono(8))
+                    .tracking(3.2)
+                    .foregroundStyle(palette.ink2C.opacity(0.6))
                 Spacer()
-                Color.clear.frame(width: 40, height: 34)
+                Color.clear.frame(width: 44, height: 34)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
 
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 26) {
-                        Color.clear.frame(height: 160)
+                    VStack(spacing: 30) {
+                        Color.clear.frame(height: 200)
                         ForEach(0..<engine.lyricLines.count, id: \.self) { i in
                             let line = engine.lyricLines[i]
                             let active = i == engine.lineIndex
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(spacing: 7) {
                                 SFKaraokeLine(text: line.text,
                                               chars: line.chars,
                                               lineStart: line.time,
                                               active: active,
-                                              size: active ? 22 : 18,
+                                              size: active ? 23 : 19,
                                               palette: palette)
-                                    .blur(radius: active ? 0 : 0.4)
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity)
                                 if let tr = line.translation, !tr.isEmpty {
                                     Text(tr)
                                         .font(SFType.serif(12.5))
-                                        .foregroundStyle(palette.ink2C.opacity(active ? 0.85 : 0.35))
+                                        .foregroundStyle(palette.ink2C.opacity(active ? 0.8 : 0.28))
+                                        .multilineTextAlignment(.center)
                                 }
                             }
                             .id(i)
                         }
-                        Color.clear.frame(height: 220)
+                        Color.clear.frame(height: 240)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 30)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 34)
                 }
+                .mask(
+                    LinearGradient(stops: [.init(color: .clear, location: 0),
+                                           .init(color: .black, location: 0.16),
+                                           .init(color: .black, location: 0.72),
+                                           .init(color: .clear, location: 1)],
+                                   startPoint: .top, endPoint: .bottom)
+                )
                 .onChange(of: engine.lineIndex) { idx in
                     guard idx >= 0 else { return }
-                    withAnimation(.easeOut(duration: 0.45)) { proxy.scrollTo(idx, anchor: .center) }
+                    withAnimation(.easeOut(duration: 0.5)) { proxy.scrollTo(idx, anchor: .center) }
                 }
             }
 
-            HStack(spacing: 30) {
+            HStack(spacing: 46) {
                 Button { engine.previous() } label: {
-                    Image(systemName: "backward.end").font(.system(size: 15, weight: .light))
+                    Image(systemName: "backward.end")
+                        .font(.system(size: 15, weight: .ultraLight))
                         .foregroundStyle(palette.ink2C)
                 }
                 .buttonStyle(.plain)
                 Button { engine.toggle() } label: {
                     Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 17))
+                        .font(.system(size: 17, weight: .light))
                         .foregroundStyle(palette.inkC)
                 }
                 .buttonStyle(.plain)
                 Button { engine.next() } label: {
-                    Image(systemName: "forward.end").font(.system(size: 15, weight: .light))
+                    Image(systemName: "forward.end")
+                        .font(.system(size: 15, weight: .ultraLight))
                         .foregroundStyle(palette.ink2C)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.bottom, 42)
+            .padding(.bottom, 44)
         }
     }
 }
 
-// MARK: - 队列：几片浮起来的玻璃
+// MARK: - 队列
+//
+// 参考图：一个巨大的 Queue，几片玻璃牌斜着浮在暗场里。
 
 struct SFQueueView: View {
     var palette: SFPalette
     @ObservedObject private var engine = MusicEngine.shared
     @ObservedObject private var chrome = SFChrome.shared
 
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            Color.black.opacity(palette.isLight ? 0.18 : 0.45)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { chrome.queueOpen = false }
-                }
+    private var upcoming: [Int] {
+        let n = engine.queue.count
+        guard n > 1 else { return [] }
+        var out: [Int] = []
+        for k in 1...min(3, n - 1) { out.append((engine.index + k) % n) }
+        return out
+    }
 
-            VStack(spacing: 0) {
-                Capsule().fill(Color.white.opacity(0.16)).frame(width: 34, height: 2.5).padding(.top, 9)
-                HStack(alignment: .firstTextBaseline) {
-                    Text("队列")
-                        .font(SFType.serif(26))
-                        .tracking(3.4)
-                        .foregroundStyle(palette.inkC)
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                .background(palette.bgTop.opacity(0.9).ignoresSafeArea())
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Queue")
+                            .font(SFType.serif(58))
+                            .tracking(1.0)
+                            .foregroundStyle(palette.inkC)
+                        Text("Now Playing · \(engine.queue.count) songs")
+                            .font(SFType.sans(11, .ultraLight))
+                            .tracking(1.6)
+                            .foregroundStyle(palette.ink2C)
+                    }
                     Spacer()
-                    Text("\(engine.queue.count) 首")
-                        .font(SFType.mono(9))
-                        .tracking(2.0)
-                        .foregroundStyle(palette.ink2C.opacity(0.7))
                     Button {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { chrome.queueOpen = false }
                     } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .light))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .ultraLight))
                             .foregroundStyle(palette.ink2C)
+                            .frame(width: 36, height: 36)
                     }
                     .buttonStyle(.plain)
-                    .padding(.leading, 12)
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 16)
-                .padding(.bottom, 10)
-
-                // 标题下面一条会被伸缩的细线，替代那几片空壳
-                LinearGradient(colors: [palette.accentC.opacity(0.0),
-                                        palette.accentC.opacity(0.45),
-                                        palette.accent2C.opacity(0.0)],
-                               startPoint: .leading, endPoint: .trailing)
-                    .frame(height: 0.7)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
+                .padding(.horizontal, 24)
+                .padding(.top, 26)
 
                 if engine.queue.isEmpty {
+                    Spacer()
                     VStack(spacing: 12) {
                         Text("队列是空的")
-                            .font(SFType.serif(17))
-                            .tracking(2.0)
-                            .foregroundStyle(palette.inkC.opacity(0.8))
-                        Text("去搜索一首，或者从曲库拨一张唱片")
+                            .font(SFType.serif(20))
+                            .tracking(3)
+                            .foregroundStyle(palette.inkC.opacity(0.85))
+                        Text("搜一首，或者从曲库里拨一张唱片")
                             .font(SFType.sans(10.5, .ultraLight))
-                            .tracking(1.4)
-                            .foregroundStyle(palette.ink2C.opacity(0.65))
+                            .tracking(1.6)
+                            .foregroundStyle(palette.ink2C.opacity(0.7))
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 44)
-                    .padding(.bottom, 54)
-                }
-
-                ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 8) {
-                        ForEach(0..<engine.queue.count, id: \.self) { i in
-                            let song = engine.queue[i]
-                            let active = i == engine.index
-                            Button {
-                                engine.jump(to: i)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Text(String(format: "%02d", i + 1))
-                                        .font(SFType.mono(9.5))
-                                        .foregroundStyle(active ? palette.accentC : palette.ink2C.opacity(0.5))
-                                        .frame(width: 22, alignment: .leading)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(song.name)
-                                            .font(SFType.serif(14))
-                                            .foregroundStyle(active ? palette.inkC : palette.inkC.opacity(0.78))
-                                            .lineLimit(1)
-                                        Text(song.artist.isEmpty ? "未知" : song.artist)
-                                            .font(SFType.sans(10))
-                                            .foregroundStyle(palette.ink2C)
-                                            .lineLimit(1)
-                                    }
-                                    Spacer(minLength: 4)
-                                    if active {
-                                        Text("在放")
-                                            .sfLabel(palette.accentC, size: 8.5)
-                                    } else {
-                                        Text(SFTime.mmss(song.duration))
-                                            .font(SFType.mono(9))
-                                            .foregroundStyle(palette.ink2C.opacity(0.6))
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 13)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                        .fill(palette.glassFill)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                        .strokeBorder(active ? palette.accentC.opacity(0.35) : palette.glassStroke,
-                                                      lineWidth: 0.6)
-                                )
-                                .rotation3DEffect(.degrees(active ? 0 : 0.6), axis: (x: 1, y: 0, z: 0))
-                            }
-                            .buttonStyle(.plain)
+                    Spacer()
+                } else {
+                    // 三片玻璃牌，越靠前越大越亮
+                    ZStack {
+                        ForEach(0..<upcoming.count, id: \.self) { k in
+                            let idx = upcoming[k]
+                            let song = engine.queue[idx]
+                            card(song: song, depth: k)
+                                .offset(y: CGFloat(k) * -34)
+                                .zIndex(Double(3 - k))
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 30)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 46)
+                    .onTapGesture {
+                        if let first = upcoming.first {
+                            engine.jump(to: first)
+                            SFHaptic.soft()
+                        }
+                    }
+
+                    Spacer()
+
+                    // 底部一排小点：队列进度
+                    HStack(spacing: 7) {
+                        ForEach(0..<min(9, max(1, engine.queue.count)), id: \.self) { i in
+                            Circle()
+                                .fill(i == engine.index % 9 ? palette.accentC : Color.white.opacity(0.22))
+                                .frame(width: i == engine.index % 9 ? 5 : 3,
+                                       height: i == engine.index % 9 ? 5 : 3)
+                                .shadow(color: palette.accentC.opacity(i == engine.index % 9 ? 0.9 : 0), radius: 4)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 34)
                 }
             }
-            .frame(maxHeight: engine.queue.isEmpty ? 300 : 560)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-            .background(
-                RoundedRectangle(cornerRadius: 34, style: .continuous)
-                    .fill(palette.bgBottom.opacity(palette.isLight ? 0.55 : 0.72))
-            )
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [palette.accentC.opacity(0.14), .clear],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 90)
-                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                    .allowsHitTesting(false)
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 34, style: .continuous)
-                    .strokeBorder(palette.glassStroke, lineWidth: 0.7)
-            )
-            .padding(.horizontal, 10)
-            .padding(.bottom, 10)
-            .transition(.move(edge: .bottom))
         }
+    }
+
+    private func card(song: Song, depth: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(song.name)
+                .font(SFType.serif(26))
+                .tracking(1.0)
+                .foregroundStyle(palette.inkC.opacity(depth == 0 ? 1 : 0.75))
+                .lineLimit(1)
+            Text(song.artist.isEmpty ? "未知" : song.artist)
+                .font(SFType.sans(11, .ultraLight))
+                .tracking(1.6)
+                .foregroundStyle(palette.ink2C.opacity(0.9))
+            Rectangle()
+                .fill(LinearGradient(colors: [Color.white.opacity(0.5), .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: 28, height: 1)
+                .padding(.top, 6)
+        }
+        .padding(24)
+        .frame(width: 300, height: 150, alignment: .bottomLeading)
+        .background {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(palette.glassFill))
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.45),
+                                                      Color.white.opacity(0.06),
+                                                      palette.accent2C.opacity(0.25)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing),
+                              lineWidth: 0.7)
+        )
+        .shadow(color: .black.opacity(0.5), radius: 26, y: 16)
+        .rotation3DEffect(.degrees(-14 + Double(depth) * 3),
+                          axis: (x: 1, y: 0.35, z: 0), perspective: 0.42)
+        .offset(x: CGFloat(depth) * 14)
     }
 }

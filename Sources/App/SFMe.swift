@@ -22,73 +22,101 @@ struct SFMeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(height: 26)
 
-                Text("我的")
-                    .font(SFType.serif(46))
-                    .tracking(3.5)
-                    .foregroundStyle(palette.inkC)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 16)
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("我的")
+                            .font(SFType.serif(54))
+                            .tracking(7.0)
+                            .foregroundStyle(palette.inkC)
+                        Text("音 乐 ， 是 另 一 种 自 己")
+                            .font(SFType.sans(11, .ultraLight))
+                            .tracking(3.6)
+                            .foregroundStyle(palette.ink2C.opacity(0.75))
+                    }
+                    Spacer()
+                    Button { } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 15, weight: .ultraLight))
+                            .foregroundStyle(palette.ink2C)
+                            .frame(width: 38, height: 38)
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.6))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 10)
+                }
+                .padding(.horizontal, 26)
 
-                // 三个数字，用一条光带串起来
+                // 一条光带，串起三个数字
                 VStack(spacing: 0) {
-                    ZStack {
+                    ZStack(alignment: .top) {
+                        LinearGradient(colors: [.clear, Color.white.opacity(0.55), palette.accentC.opacity(0.5), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(height: 1)
+                            .shadow(color: palette.accentC.opacity(0.7), radius: 6)
                         HStack(spacing: 0) {
-                            stat("\(lib.favorites.count)", "收藏")
-                            stat("\(lib.playlists.count)", "歌单")
-                            stat("\(lib.recent.count)", "听过")
+                            SFStatBeam(value: "\(lib.favorites.count)", label: "收藏", palette: palette)
+                            SFStatBeam(value: "\(lib.playlists.count)", label: "歌单", palette: palette)
+                            SFStatBeam(value: "\(lib.recent.count)", label: "历史", palette: palette)
                         }
-                        .padding(.vertical, 24)
-                        .background(
-                            Rectangle().fill(
-                                LinearGradient(colors: [.clear, palette.accentC.opacity(0.16), palette.accent2C.opacity(0.12), .clear],
-                                               startPoint: .leading, endPoint: .trailing))
-                                .frame(height: 1)
-                                .offset(y: 30)
-                        )
+                        .padding(.top, 0)
                     }
                 }
-                .padding(.top, 10)
+                .padding(.horizontal, 26)
+                .padding(.top, 40)
+
+                // 条目：只有字和一颗点
+                VStack(spacing: 0) {
+                    navRow("最近播放", detail: "\(lib.recent.count)") { }
+                    navRow("创建的歌单", detail: "\(lib.playlists.count)") { }
+                    navRow("我的收藏", detail: "\(lib.favorites.count)") {
+                        withAnimation(.easeInOut(duration: 0.25)) { route = .playlist("sys.fav") }
+                    }
+                    navRow("离线音乐", detail: cache.sortedEntries.isEmpty ? "还没有" : "\(cache.sortedEntries.count) 首") {
+                        showOffline = true
+                    }
+                    navRow("本地音乐", detail: "\(lib.localSongs.count)") { }
+                }
+                .padding(.horizontal, 26)
+                .padding(.top, 26)
 
                 // 主题
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("光 的 颜 色").sfLabel(palette.ink2C, size: 9.5)
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("光 的 颜 色")
+                        .font(SFType.sans(9.5, .ultraLight))
+                        .tracking(3.4)
+                        .foregroundStyle(palette.ink2C.opacity(0.7))
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 16) {
                             ForEach(SFThemes.all) { t in
                                 Button {
                                     chrome.themeID = t.id
                                 } label: {
                                     VStack(spacing: 9) {
-                                        ZStack {
-                                            SFNebula(a: t.accentC, b: t.accent2C,
-                                                     size: 42,
-                                                     strength: chrome.themeID == t.id ? 1.0 : 0.68)
-                                            if chrome.themeID == t.id {
-                                                Circle()
-                                                    .strokeBorder(t.accentC.opacity(0.7), lineWidth: 0.6)
-                                                    .frame(width: 52, height: 52)
-                                                    .shadow(color: t.accentC.opacity(0.55), radius: 7)
-                                            }
-                                        }
-                                        .frame(width: 56, height: 56)
+                                        SFGlassOrb(a: t.accentC, b: t.accent2C, size: 46, rings: false,
+                                                   inner: chrome.themeID == t.id ? 1.3 : 0.85)
+                                            .frame(width: 54, height: 54)
                                         Text(t.name)
-                                            .font(SFType.sans(10.5, .ultraLight))
-                                            .tracking(1.8)
-                                            .foregroundStyle(chrome.themeID == t.id ? palette.inkC : palette.ink2C.opacity(0.7))
+                                            .font(SFType.sans(10, .ultraLight))
+                                            .tracking(2.0)
+                                            .foregroundStyle(chrome.themeID == t.id ? palette.inkC : palette.ink2C.opacity(0.65))
                                     }
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 2)
                     }
                 }
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 26)
                 .padding(.top, 34)
 
                 // 音质
-                settingBlock(title: "音质", caption: "取不到会自动降级") {
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("音 质")
+                        .font(SFType.sans(9.5, .ultraLight))
+                        .tracking(3.4)
+                        .foregroundStyle(palette.ink2C.opacity(0.7))
+                    HStack(spacing: 10) {
                         ForEach(0..<qualities.count, id: \.self) { qi in
                             let q = qualities[qi]
                             let on = lib.prefs.quality == q.0
@@ -98,87 +126,82 @@ struct SFMeView: View {
                             } label: {
                                 Text(q.1)
                                     .font(SFType.serif(12.5))
-                                    .tracking(1.4)
-                                    .foregroundStyle(on ? palette.accentC : palette.ink2C.opacity(0.75))
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, 15)
-                                    .padding(.vertical, 8)
-                                    .background(Capsule().fill(on ? palette.accentC.opacity(0.10) : palette.glassFill))
-                                    .overlay(Capsule().strokeBorder(on ? palette.accentC.opacity(0.65) : palette.glassStroke,
-                                                                    lineWidth: 0.6))
-                                    .shadow(color: on ? palette.accentC.opacity(0.35) : .clear, radius: 8)
+                                    .tracking(1.6)
+                                    .foregroundStyle(on ? palette.inkC : palette.ink2C.opacity(0.6))
+                                    .padding(.horizontal, 17)
+                                    .padding(.vertical, 9)
+                                    .background(Capsule().fill(on ? palette.accentC.opacity(0.12) : palette.glassFill))
+                                    .overlay(Capsule().strokeBorder(on ? palette.accentC.opacity(0.55) : palette.glassStroke,
+                                                                    lineWidth: 0.5))
+                                    .shadow(color: on ? palette.accentC.opacity(0.28) : .clear, radius: 10)
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
+                .padding(.horizontal, 26)
+                .padding(.top, 30)
 
                 // 音源
-                settingBlock(title: "音源", caption: "只影响搜索与取链，关了就不再问它") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 8)],
-                              alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("音 源")
+                        .font(SFType.sans(9.5, .ultraLight))
+                        .tracking(3.4)
+                        .foregroundStyle(palette.ink2C.opacity(0.7))
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 10)],
+                              alignment: .leading, spacing: 10) {
                         ForEach(0..<sourceNames.count, id: \.self) { si in
                             let s = sourceNames[si]
                             let on = lib.prefs.enabledSources.contains(s.0)
                             Button {
-                                if on {
-                                    lib.prefs.enabledSources.removeAll { $0 == s.0 }
-                                } else {
-                                    lib.prefs.enabledSources.append(s.0)
-                                }
+                                if on { lib.prefs.enabledSources.removeAll { $0 == s.0 } }
+                                else { lib.prefs.enabledSources.append(s.0) }
                                 lib.flush()
                             } label: {
                                 Text(s.1)
                                     .font(SFType.serif(12.5))
-                                    .tracking(1.2)
-                                    .foregroundStyle(on ? palette.accentC : palette.ink2C.opacity(0.55))
+                                    .tracking(1.4)
                                     .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, 15)
-                                    .padding(.vertical, 8)
-                                    .background(Capsule().fill(on ? palette.accentC.opacity(0.09) : palette.glassFill))
-                                    .overlay(Capsule().strokeBorder(on ? palette.accentC.opacity(0.55) : palette.glassStroke,
-                                                                    lineWidth: 0.6))
+                                    .foregroundStyle(on ? palette.accentC : palette.ink2C.opacity(0.5))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 9)
+                                    .background(Capsule().fill(on ? palette.accentC.opacity(0.10) : palette.glassFill))
+                                    .overlay(Capsule().strokeBorder(on ? palette.accentC.opacity(0.5) : palette.glassStroke,
+                                                                    lineWidth: 0.5))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
+                .padding(.horizontal, 26)
+                .padding(.top, 30)
 
-                // 行
+                // 开关
                 VStack(spacing: 0) {
-                    Button {
-                        showOffline = true
-                    } label: {
-                        row("离线音乐", detail: cache.sortedEntries.isEmpty ? "还没有" : "\(cache.sortedEntries.count) 首")
-                    }
-                    .buttonStyle(.plain)
-                    SFLine(palette: palette)
-                    Button {
+                    navRow("歌词翻译", detail: lib.prefs.showTranslation ? "开" : "关") {
                         lib.prefs.showTranslation.toggle()
                         lib.flush()
                         engine.reloadLyricsTranslation()
                         SFHaptic.soft()
-                    } label: {
-                        row("歌词翻译", detail: lib.prefs.showTranslation ? "开" : "关")
                     }
-                    .buttonStyle(.plain)
-                    SFLine(palette: palette)
-                    Button {
+                    navRow("动态背景", detail: lib.prefs.dynamicBackground ? "开" : "关") {
                         lib.prefs.dynamicBackground.toggle()
                         lib.flush()
                         SFHaptic.soft()
-                    } label: {
-                        row("动态背景", detail: lib.prefs.dynamicBackground ? "开" : "关")
                     }
-                    .buttonStyle(.plain)
-                    SFLine(palette: palette)
-                    row("版本", detail: "NIGHT 1.2.0")
+                    navRow("版本", detail: "NIGHT 1.5.0") { }
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 30)
-                .padding(.bottom, 150)
+                .padding(.horizontal, 26)
+                .padding(.top, 26)
+
+                Text("更 沉 浸 的 自 己\n在 音 乐 里")
+                    .font(SFType.sans(11, .ultraLight))
+                    .tracking(3.0)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(palette.ink2C.opacity(0.5))
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 44)
+                    .padding(.bottom, 160)
             }
         }
         .sheet(isPresented: $showOffline) {
@@ -186,51 +209,32 @@ struct SFMeView: View {
         }
     }
 
-    private func stat(_ n: String, _ label: String) -> some View {
-        VStack(spacing: 6) {
-            Text(n)
-                .font(SFType.mono(34))
-                .tracking(1.0)
-                .monospacedDigit()
-                .foregroundStyle(palette.inkC)
-            Text(label)
-                .font(SFType.sans(9.5, .ultraLight))
-                .tracking(2.6)
-                .foregroundStyle(palette.ink2C.opacity(0.75))
+    private func navRow(_ title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(SFType.serif(16))
+                    .tracking(2.0)
+                    .foregroundStyle(palette.inkC.opacity(0.92))
+                Spacer()
+                Text(detail)
+                    .font(SFType.sans(10, .ultraLight))
+                    .tracking(1.4)
+                    .foregroundStyle(palette.ink2C.opacity(0.7))
+                Circle()
+                    .fill(palette.ink2C.opacity(0.55))
+                    .frame(width: 2.5, height: 2.5)
+                    .padding(.leading, 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .ultraLight))
+                    .foregroundStyle(palette.ink2C.opacity(0.6))
+            }
+            .padding(.vertical, 17)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func settingBlock<C: View>(title: String, caption: String,
-                                       @ViewBuilder content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).sfLabel(palette.ink2C, size: 9.5)
-            content()
-            Text(caption)
-                .font(SFType.sans(9.5))
-                .foregroundStyle(palette.ink2C.opacity(0.6))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 22)
-        .padding(.top, 30)
-    }
-
-    private func row(_ title: String, detail: String) -> some View {
-        HStack {
-            Text(title)
-                .font(SFType.serif(15))
-                .tracking(1.6)
-                .foregroundStyle(palette.inkC)
-            Spacer()
-            Text(detail)
-                .font(SFType.sans(10.5, .ultraLight))
-                .tracking(1.2)
-                .foregroundStyle(palette.ink2C.opacity(0.8))
-        }
-        .padding(.vertical, 15)
+        .buttonStyle(.plain)
     }
 }
-
 
 // MARK: - 离线音乐
 

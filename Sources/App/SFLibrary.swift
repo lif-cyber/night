@@ -43,45 +43,156 @@ struct SFLibraryView: View {
     @ObservedObject var store: SFStore
     @ObservedObject private var lib = Library.shared
 
-    @State private var angle: Double = -0.55
+    @State private var angle: Double = -0.35
+    @State private var dragging = false
+    @State private var last: Double = 0
 
     private var albums: [SFAlbum] { SFAlbums.list() }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 26)
 
-            HStack {
+            VStack(alignment: .leading, spacing: 10) {
                 Text("曲库")
-                    .font(SFType.serif(44))
-                    .tracking(3.5)
+                    .font(SFType.serif(54))
+                    .tracking(7.0)
                     .foregroundStyle(palette.inkC)
-                Spacer()
-                Text("\(albums.count) 张")
-                    .font(SFType.mono(9.5))
-                    .tracking(2.4)
-                    .foregroundStyle(palette.ink2C.opacity(0.7))
+                Text("音 乐 ， 凝 练 成 光")
+                    .font(SFType.sans(11, .ultraLight))
+                    .tracking(4.0)
+                    .foregroundStyle(palette.ink2C.opacity(0.75))
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 14)
+            .padding(.horizontal, 26)
+            .padding(.top, 6)
 
-            SFOrbit(items: albums.map { SFOrbitItem(id: $0.id, title: $0.title, sub: $0.sub, a: $0.a, b: $0.b) },
-                    angle: $angle, palette: palette) { idx in
-                guard albums.indices.contains(idx) else { return }
-                withAnimation(.easeInOut(duration: 0.28)) { route = .playlist(albums[idx].id) }
+            GeometryReader { geo in
+                let w = geo.size.width
+                let h = geo.size.height
+                ZStack {
+                    // 光带：三条同心的弧，把唱片串成一圈
+                    ribbon(size: CGSize(width: w, height: h))
+                        .allowsHitTesting(false)
+
+                    // 唱片：沿着环摆开，近大远小
+                    let n = max(1, albums.count)
+                    let baseR = min(w * 0.44, 210)
+                    ForEach(0..<n, id: \.self) { i in
+                        let th = angle + Double(i) / Double(n) * 2 * .pi
+                        let depth = sin(th)
+                        let x = cos(th) * baseR
+                        let y = depth * baseR * 0.26
+                        let scale = 0.62 + 0.38 * (depth + 1) / 2
+                        let album = albums[i]
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.28)) { route = .playlist(album.id) }
+                        } label: {
+                            ZStack {
+                                SFGlassOrb(a: album.a, b: album.b, size: 96 * scale,
+                                           rings: false, inner: 1.2)
+                                Text(album.title)
+                                    .font(SFType.serif(13 * scale))
+                                    .tracking(2.0)
+                                    .foregroundStyle(palette.inkC.opacity(0.95))
+                                    .shadow(color: .black.opacity(0.6), radius: 5)
+                            }
+                            .opacity(0.45 + 0.55 * (depth + 1) / 2)
+                            .blur(radius: depth < -0.3 ? (1 - depth) * 0.7 : 0)
+                        }
+                        .buttonStyle(.plain)
+                        .offset(x: x, y: y)
+                        .zIndex(depth)
+                    }
+
+                    // 当前这张的名字
+                    if albums.indices.contains(current) {
+                        VStack(spacing: 6) {
+                            Text(albums[current].title)
+                                .font(SFType.serif(22))
+                                .tracking(4.0)
+                                .foregroundStyle(palette.inkC.opacity(0.9))
+                            Text("\(albums[current].songs.count) 首")
+                                .font(SFType.mono(8.5))
+                                .tracking(2.4)
+                                .foregroundStyle(palette.ink2C.opacity(0.7))
+                        }
+                        .offset(y: h * 0.32)
+                    }
+                }
+                .frame(width: w, height: h)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 4)
+                        .onChanged { v in
+                            if !dragging { dragging = true; last = 0 }
+                            let dx = Double(v.translation.width)
+                            angle += (dx - last) * 0.009
+                            if abs(dx - last) > 40 { SFHaptic.soft() }
+                            last = dx
+                        }
+                        .onEnded { v in
+                            dragging = false
+                            let inertia = Double(v.predictedEndTranslation.width - v.translation.width) * 0.0042
+                            withAnimation(.easeOut(duration: 0.9)) { angle += inertia }
+                        }
+                )
             }
-            .frame(maxHeight: .infinity)
 
-            Text("拨 动 唱 片 · 轻 点 进 入")
-                .font(SFType.sans(9, .ultraLight))
+            Text("拨 动 光 带 · 轻 点 唱 片")
+                .font(SFType.sans(9.5, .ultraLight))
                 .tracking(3.4)
                 .foregroundStyle(palette.ink2C.opacity(0.5))
-                .padding(.bottom, 118)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 128)
+        }
+    }
+
+    private var current: Int {
+        let n = max(1, albums.count)
+        var idx = Int(((-angle).truncatingRemainder(dividingBy: 2 * .pi) / (2 * .pi)) * Double(n))
+        idx = ((idx % n) + n) % n
+        return idx
+    }
+
+    /// 光带：几条弧线叠出来的「星系带」
+    private func ribbon(size: CGSize) -> some View {
+        Canvas { ctx, sz in
+            var c = ctx
+            let center = CGPoint(x: sz.width / 2, y: sz.height * 0.46)
+            c.blendMode = .plusLighter
+            for k in 0..<7 {
+                let r = min(sz.width * 0.44, 210) * (1.02 + Double(k) * 0.035)
+                let rect = CGRect(x: center.x - r, y: center.y - r * 0.30,
+                                  width: r * 2, height: r * 2 * 0.30)
+                var p = Path()
+                p.addEllipse(in: rect)
+                c.stroke(p,
+                         with: .linearGradient(
+                            Gradient(colors: [Color.clear,
+                                              palette.accentC.opacity(0.05 + Double(6 - k) * 0.012),
+                                              Color.white.opacity(0.05),
+                                              palette.accent2C.opacity(0.04),
+                                              Color.clear]),
+                            startPoint: CGPoint(x: rect.minX, y: rect.midY),
+                            endPoint: CGPoint(x: rect.maxX, y: rect.midY)),
+                         lineWidth: k == 0 ? 2.2 : 0.7)
+            }
+            // 带上的小光尘
+            for i in 0..<60 {
+                let a = Double(i) * 0.42
+                let r = min(sz.width * 0.44, 210) * (1.0 + Double(i % 5) * 0.03)
+                let p = CGPoint(x: center.x + cos(a) * r, y: center.y + sin(a) * r * 0.30)
+                let s = 0.6 + Double(i % 3) * 0.5
+                c.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: s, height: s)),
+                       with: .color(Color.white.opacity(0.20)))
+            }
         }
     }
 }
 
 // MARK: - 歌单详情
+//
+// 参考图：标题压在一团星云雾上，下面是编号曲目，底部一颗玻璃胶囊「播放全部」。
 
 struct SFPlaylistView: View {
     var palette: SFPalette
@@ -92,101 +203,108 @@ struct SFPlaylistView: View {
     @State private var album: SFAlbum?
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.25)) { route = .library }
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 14, weight: .light))
-                            .foregroundStyle(palette.ink2C)
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
+        VStack(spacing: 0) {
+            HStack {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.25)) { route = .library }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .ultraLight))
+                        .foregroundStyle(palette.ink2C)
+                        .frame(width: 40, height: 36)
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 18)
+                .buttonStyle(.plain)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
 
-                if let album {
-                    // 无边界发光雾封面
-                    ZStack {
-                        Circle()
-                            .fill(RadialGradient(colors: [album.a.opacity(0.55), album.b.opacity(0.22), .clear],
-                                                 center: .center, startRadius: 0, endRadius: 150))
-                            .frame(width: 300, height: 300)
-                            .blur(radius: 24)
-                        Circle()
-                            .fill(LinearGradient(colors: [album.a.opacity(0.85), album.b.opacity(0.55)],
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(width: 168, height: 168)
-                            .blur(radius: 0.4)
-                            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8))
-                            .overlay(
-                                Circle().strokeBorder(Color.white.opacity(0.06), lineWidth: 22)
-                                    .padding(10)
-                            )
-                    }
-                    .frame(height: 300)
-                    .frame(maxWidth: .infinity)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(album.sub).sfLabel(palette.ink2C, size: 9.5)
-                        Text(album.title)
-                            .font(SFType.serif(34))
-                            .foregroundStyle(palette.inkC)
-                        Text("\(album.songs.count) 首")
-                            .font(SFType.sans(11))
-                            .tracking(1.2)
-                            .foregroundStyle(palette.ink2C)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 22)
-
-                    Button {
-                        guard !album.songs.isEmpty else { return }
-                        engine.play(album.songs, startAt: 0)
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
-                            SFChrome.shared.playerOpen = true
-                        }
-                    } label: {
-                        HStack(spacing: 9) {
-                            Image(systemName: "play.fill").font(.system(size: 11))
-                            Text("播放全部").font(SFType.serif(13.5))
-                        }
-                        .foregroundStyle(palette.isLight ? Color.white : palette.bgTop)
-                        .padding(.horizontal, 22)
-                        .padding(.vertical, 12)
-                        .background(Capsule().fill(
-                            LinearGradient(colors: [palette.accentC, palette.accent2C.opacity(0.85)],
-                                           startPoint: .leading, endPoint: .trailing)))
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 18)
-                    .padding(.bottom, 26)
-
-                    VStack(spacing: 0) {
-                        ForEach(0..<album.songs.count, id: \.self) { i in
-                            let song = album.songs[i]
-                            SFSongLine(song: song, palette: palette, index: i,
-                                       active: engine.current?.dedupeKey == song.dedupeKey) {
-                                engine.play(album.songs, startAt: i)
-                                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
-                                    SFChrome.shared.playerOpen = true
-                                }
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let album {
+                        // 星云雾封面：没有边框，就是一团云
+                        ZStack {
+                            Circle()
+                                .fill(RadialGradient(colors: [album.b.opacity(0.55),
+                                                              album.a.opacity(0.30),
+                                                              .clear],
+                                                     center: UnitPoint(x: 0.5, y: 0.46),
+                                                     startRadius: 0, endRadius: 250))
+                                .frame(width: 520, height: 520)
+                                .blur(radius: 30)
+                                .blendMode(.plusLighter)
+                            VStack(spacing: 12) {
+                                Text(album.title)
+                                    .font(SFType.serif(38))
+                                    .tracking(4.0)
+                                    .foregroundStyle(palette.inkC)
+                                    .multilineTextAlignment(.center)
+                                Text("\(album.sub) · \(album.songs.count) 首")
+                                    .font(SFType.sans(10.5, .ultraLight))
+                                    .tracking(3.0)
+                                    .foregroundStyle(palette.ink2C.opacity(0.85))
                             }
-                            SFLine(palette: palette)
                         }
-                        if album.songs.isEmpty {
-                            Text("这里还是空的")
-                                .font(SFType.serif(14))
-                                .foregroundStyle(palette.ink2C)
-                                .padding(.top, 20)
+                        .frame(height: 300)
+                        .frame(maxWidth: .infinity)
+
+                        VStack(spacing: 0) {
+                            ForEach(0..<album.songs.count, id: \.self) { i in
+                                let song = album.songs[i]
+                                SFSongLine(song: song, palette: palette, index: i,
+                                           active: engine.current?.dedupeKey == song.dedupeKey) {
+                                    engine.play(album.songs, startAt: i)
+                                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                                        SFChrome.shared.playerOpen = true
+                                    }
+                                }
+                                Rectangle().fill(palette.hair).frame(height: 0.5)
+                            }
+                            if album.songs.isEmpty {
+                                Text("这里还是空的")
+                                    .font(SFType.serif(14))
+                                    .foregroundStyle(palette.ink2C)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, 30)
+                            }
                         }
+                        .padding(.horizontal, 24)
+                        .padding(.top, 6)
+
+                        Button {
+                            guard !album.songs.isEmpty else { return }
+                            engine.play(album.songs, startAt: 0)
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                                SFChrome.shared.playerOpen = true
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "play.fill").font(.system(size: 11, weight: .light))
+                                Text("播放全部")
+                                    .font(SFType.serif(15))
+                                    .tracking(2.0)
+                            }
+                            .foregroundStyle(palette.inkC)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 17)
+                            .background {
+                                Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(palette.glassFill))
+                            }
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    LinearGradient(colors: [Color.white.opacity(0.45),
+                                                            Color.white.opacity(0.06),
+                                                            palette.accentC.opacity(0.25)],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    lineWidth: 0.7)
+                            )
+                            .shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 40)
+                        .padding(.top, 26)
+                        .padding(.bottom, 150)
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 130)
                 }
             }
         }
