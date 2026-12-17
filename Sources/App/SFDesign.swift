@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 共用零件
 
@@ -22,6 +23,7 @@ struct SFBackdrop: View {
                            center: .center, startRadius: 120, endRadius: 520)
         }
         .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.55), value: palette.id)
     }
 }
 
@@ -174,5 +176,20 @@ enum SFTime {
         guard s.isFinite, s >= 0 else { return "0:00" }
         let t = Int(s.rounded())
         return String(format: "%d:%02d", t / 60, t % 60)
+    }
+}
+
+// MARK: - 轻触感
+
+enum SFHaptic {
+    static func tap() {
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+    static func soft() {
+        #if canImport(UIKit)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #endif
     }
 }

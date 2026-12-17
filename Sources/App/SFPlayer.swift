@@ -24,6 +24,12 @@ struct SFPlayerView: View {
                 .onChanged { v in dragY = v.translation.height }
                 .onEnded { v in
                     dragY = 0
+                    let dx = v.translation.width, dy = v.translation.height
+                    if !chrome.immersiveLyric, abs(dx) > abs(dy), abs(dx) > 80 {
+                        SFHaptic.soft()
+                        if dx < 0 { engine.next() } else { engine.previous() }
+                        return
+                    }
                     if v.translation.height > 110 {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
                             chrome.playerOpen = false
@@ -152,6 +158,21 @@ struct SFPlayerView: View {
 
             // 底栏信息
             HStack(spacing: 18) {
+                if let song = engine.current {
+                    let fav = Library.shared.isFavorite(song)
+                    Button {
+                        _ = Library.shared.toggleFavorite(song)
+                        SFHaptic.tap()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: fav ? "heart.fill" : "heart")
+                                .font(.system(size: 10, weight: .light))
+                            Text(fav ? "已收藏" : "收藏")
+                                .sfLabel(fav ? palette.accentC : palette.ink2C, size: 9)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
                 Text(engine.mode.label)
                     .sfLabel(palette.ink2C, size: 9)
                 if !engine.currentFormat.isEmpty {

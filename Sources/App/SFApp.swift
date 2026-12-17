@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct SoundfieldApp: App {
+struct NightApp: App {
     var body: some Scene {
         WindowGroup {
             SFRoot()
@@ -164,11 +164,11 @@ struct SFLaunchView: View {
                 .opacity(textIn ? 1 : 0.75)
 
             VStack(spacing: 18) {
-                Text("声 场")
-                    .font(SFType.serif(38))
-                    .tracking(10)
+                Text("N I G H T")
+                    .font(SFType.serif(34))
+                    .tracking(8)
                     .foregroundStyle(palette.inkC)
-                Text("声音，本来就有形状")
+                Text("sound, given shape")
                     .font(SFType.serif(13))
                     .tracking(4)
                     .foregroundStyle(palette.ink2C)

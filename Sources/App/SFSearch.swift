@@ -63,6 +63,7 @@ struct SFSearchView: View {
     @ObservedObject private var lib = Library.shared
     @ObservedObject private var engine = MusicEngine.shared
     @State private var text = ""
+    @State private var ripple = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -78,7 +79,11 @@ struct SFSearchView: View {
                         .foregroundStyle(palette.inkC)
                         .focused($focused)
                         .submitLabel(.search)
-                        .onSubmit { store.run(text) }
+                        .onSubmit {
+                            store.run(text)
+                            ripple = true
+                            withAnimation(.easeOut(duration: 0.55)) { ripple = false }
+                        }
                         .onChange(of: text) { v in
                             if v.isEmpty { store.results = [] }
                         }
@@ -104,7 +109,7 @@ struct SFSearchView: View {
                     Rectangle()
                         .fill(LinearGradient(colors: [palette.accentC, palette.accent2C],
                                              startPoint: .leading, endPoint: .trailing))
-                        .frame(width: focused ? 96 : 34, height: 1)
+                        .frame(width: ripple ? 190 : (focused ? 96 : 34), height: 1)
                         .shadow(color: palette.accentC, radius: 6)
                         .animation(.spring(response: 0.5, dampingFraction: 0.8), value: focused)
                 }

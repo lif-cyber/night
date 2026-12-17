@@ -362,6 +362,7 @@ struct SFOrbit: View {
                         if !dragging { dragging = true; last = 0 }
                         let dx = Double(v.translation.width)
                         angle += (dx - last) * 0.010
+                        if abs(dx - last) > 42 { SFHaptic.soft() }
                         last = dx
                     }
                     .onEnded { v in
