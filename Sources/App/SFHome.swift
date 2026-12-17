@@ -108,7 +108,7 @@ struct SFHomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if engine.current != nil {
-                        withAnimation(.spring(response: .42, dampingFraction: 0.86)) {
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
                             SFChrome.shared.playerOpen = true
                         }
                     } else {
