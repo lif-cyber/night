@@ -160,6 +160,8 @@ struct SFCapsule: View {
     var onLyric: () -> Void
 
     @State private var drag: CGFloat = 0
+    @State private var flash = false
+    @State private var didSwipe = false
 
     private var hasSong: Bool { engine.current != nil }
 
@@ -219,7 +221,7 @@ struct SFCapsule: View {
         .background {
             // 液态玻璃：底色 → 左端一团被歌染色的光 → 材质 → 顶部高光
             ZStack {
-                Capsule(style: .continuous).fill(palette.glassFill)
+                Capsule(style: .continuous).fill(palette.isLight ? Color.white.opacity(0.72) : palette.bgTop.opacity(0.55))
                 RadialGradient(colors: [palette.accentC.opacity(0.16), .clear],
                                center: UnitPoint(x: 0.08, y: 0.5),
                                startRadius: 2, endRadius: 130)
@@ -265,15 +267,42 @@ struct SFCapsule: View {
         .overlay(Capsule(style: .continuous).strokeBorder(palette.glassStroke.opacity(0.8), lineWidth: 0.55))
         .shadow(color: .black.opacity(palette.isLight ? 0.12 : 0.55), radius: 26, y: 12)
         .shadow(color: palette.accentC.opacity(0.10), radius: 18, y: 2)
-        .offset(y: -min(0, drag) * 0.18)
+        .offset(x: min(0, drag) * 0.22, y: -min(0, drag) * 0.14)
+        .overlay(
+            // 长按收藏时，整颗胶囊的外环由虚变实
+            Capsule(style: .continuous)
+                .strokeBorder(palette.accentC.opacity(flash ? 0.85 : 0), lineWidth: 1)
+                .shadow(color: palette.accentC.opacity(flash ? 0.7 : 0), radius: 12)
+        )
         .contentShape(Capsule())
         .onTapGesture(perform: onOpen)
+        .onLongPressGesture(minimumDuration: 0.40) {
+            if let song = engine.current {
+                _ = Library.shared.toggleFavorite(song)
+                SFHaptic.tap()
+                withAnimation(.easeOut(duration: 0.18)) { flash = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
+                    withAnimation(.easeIn(duration: 0.35)) { flash = false }
+                }
+            }
+        }
         .gesture(
-            DragGesture(minimumDistance: 8)
-                .onChanged { v in drag = v.translation.height }
+            DragGesture(minimumDistance: 10)
+                .onChanged { v in
+                    drag = v.translation.width
+                    // 左滑切歌：滑过 60 就切一次，切完锁住，避免一路滑一路跳
+                    if v.translation.width < -60, !didSwipe {
+                        didSwipe = true
+                        engine.next()
+                        SFHaptic.soft()
+                    }
+                }
                 .onEnded { v in
+                    let up = v.translation.height < -26
+                    let left = v.translation.width < -40
                     drag = 0
-                    if v.translation.height < -26 { onOpen() }
+                    didSwipe = false
+                    if up { onOpen() } else if left { engine.next() }
                 }
         )
     }
@@ -324,13 +353,15 @@ struct SFOrbit: View {
                     Canvas { ctx, size in
                         var ctx = ctx
                         let c = CGPoint(x: size.width / 2, y: size.height * 0.5)
-                        let rx = min(size.width, size.height) * 0.40
-                        let ry = rx * 0.30
+                        let rx = min(size.width * 0.33, size.height * 0.26)
+                        let ry = rx * 0.34
                         let n = count
 
                         var order: [(Int, Double, CGPoint, Double)] = []
                         for i in 0..<n {
-                            let th = angle + Double(i) / Double(n) * 2 * .pi
+                            // 少于三张时不要对半摆到屏幕两端，走一段弧更像「一排唱片」
+                            let spread = n <= 2 ? 0.62 : 1.0
+                            let th = angle + Double(i) / Double(n) * 2 * .pi * spread
                             let depth = sin(th)
                             let x = c.x + cos(th) * rx
                             let y = c.y + depth * ry
@@ -356,7 +387,7 @@ struct SFOrbit: View {
 
                         for (i, depth, p, scale) in order {
                             let item = items[i]
-                            let rad = rx * 0.30 * scale
+                            let rad = rx * 0.34 * scale
                             let alpha = 0.34 + 0.66 * (depth + 1) / 2
                             // 地面倒影
                             if depth > -0.2 {

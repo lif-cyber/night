@@ -20,11 +20,11 @@ struct SFMeView: View {
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                SFNavRow(palette: palette, route: $route)
+                Color.clear.frame(height: 26)
 
                 Text("我的")
                     .font(SFType.serif(46))
-                    .tracking(6.0)
+                    .tracking(3.5)
                     .foregroundStyle(palette.inkC)
                     .padding(.horizontal, 22)
                     .padding(.top, 16)
@@ -117,6 +117,8 @@ struct SFMeView: View {
                                     .font(SFType.serif(12.5))
                                     .tracking(1.4)
                                     .foregroundStyle(on ? palette.accentC : palette.ink2C.opacity(0.75))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 15)
                                     .padding(.vertical, 8)
                                     .background(Capsule().fill(on ? palette.accentC.opacity(0.10) : palette.glassFill))
@@ -148,6 +150,8 @@ struct SFMeView: View {
                                     .font(SFType.serif(12.5))
                                     .tracking(1.2)
                                     .foregroundStyle(on ? palette.accentC : palette.ink2C.opacity(0.55))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 15)
                                     .padding(.vertical, 8)
                                     .background(Capsule().fill(on ? palette.accentC.opacity(0.09) : palette.glassFill))
@@ -191,7 +195,7 @@ struct SFMeView: View {
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 30)
-                .padding(.bottom, 130)
+                .padding(.bottom, 150)
             }
         }
         .sheet(isPresented: $showOffline) {

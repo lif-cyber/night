@@ -49,12 +49,12 @@ struct SFLibraryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SFNavRow(palette: palette, route: $route)
+            Color.clear.frame(height: 26)
 
             HStack {
                 Text("曲库")
                     .font(SFType.serif(44))
-                    .tracking(5.0)
+                    .tracking(3.5)
                     .foregroundStyle(palette.inkC)
                 Spacer()
                 Text("\(albums.count) 张")

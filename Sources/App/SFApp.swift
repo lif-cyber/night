@@ -27,25 +27,62 @@ struct SFRoot: View {
 
     private var p: SFPalette { chrome.palette }
 
+    /// route ↔ 分页下标，两个方向都能走
+    private var pageIndex: Binding<Int> {
+        Binding(
+            get: {
+                switch route {
+                case .home: return 0
+                case .search: return 1
+                case .library, .playlist: return 2
+                case .me: return 3
+                }
+            },
+            set: { i in
+                let target: SFRoute
+                switch i {
+                case 1: target = .search
+                case 2: target = .library
+                case 3: target = .me
+                default: target = .home
+                }
+                if target != route { route = target }
+            }
+        )
+    }
+
     var body: some View {
         ZStack {
             SFBackdrop(palette: p, energy: engine.isPlaying ? 1 : 0.35)
 
-            Group {
-                switch route {
-                case .home:
-                    SFHomeView(palette: p, route: $route, store: store)
-                case .search:
-                    SFSearchView(palette: p, route: $route, store: store)
-                case .library:
-                    SFLibraryView(palette: p, route: $route, store: store)
-                case .me:
-                    SFMeView(palette: p, route: $route, store: store)
-                case .playlist(let id):
-                    SFPlaylistView(palette: p, route: $route, playlistID: id)
-                }
+            // 内容层：一次只有一个页面，左右拨动翻页，带阻尼
+            TabView(selection: pageIndex) {
+                SFHomeView(palette: p, route: $route, store: store).tag(0)
+                SFSearchView(palette: p, route: $route, store: store).tag(1)
+                SFLibraryView(palette: p, route: $route, store: store).tag(2)
+                SFMeView(palette: p, route: $route, store: store).tag(3)
             }
-            .transition(.opacity)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .animation(.easeInOut(duration: 0.3), value: chrome.themeID)
+
+            // 页码轨：四条极短的细线，不是 tab bar，只是「你现在在第几页」
+            VStack {
+                SFPageRail(index: pageIndex.wrappedValue, count: 4, palette: p) { i in
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) {
+                        pageIndex.wrappedValue = i
+                    }
+                }
+                .padding(.top, 2)
+                Spacer()
+            }
+            .allowsHitTesting(true)
+
+            // 歌单详情：从曲库推进来的一层，退出回到曲库
+            if case .playlist(let pid) = route {
+                SFPlaylistView(palette: p, route: $route, playlistID: pid)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .zIndex(1)
+            }
 
             // 底部胶囊：全局唯一常驻控件
             VStack {
@@ -102,51 +139,25 @@ struct SFRoot: View {
 // 不是一个 tab bar：只有四个词，字距拉开，选中的那个亮着、旁边一颗呼吸的微光点。
 // 没有底框、没有下划线、没有图标 —— 它更像书页上的页码，不像控件。
 
-struct SFNavRow: View {
+struct SFPageRail: View {
+    var index: Int
+    var count: Int
     var palette: SFPalette
-    @Binding var route: SFRoute
-
-    private let items: [(String, SFRoute)] = [
-        ("今日", .home),
-        ("搜索", .search),
-        ("曲库", .library),
-        ("我的", .me)
-    ]
+    var onPick: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 26) {
-            ForEach(0..<items.count, id: \.self) { idx in
-                let item = items[idx]
-                let active = isActive(item.1)
-                Button {
-                    withAnimation(.easeInOut(duration: 0.30)) { route = item.1 }
-                } label: {
-                    HStack(alignment: .center, spacing: 5) {
-                        Text(item.0)
-                            .font(SFType.sans(11.5, active ? .medium : .ultraLight))
-                            .tracking(2.6)
-                            .foregroundStyle(active ? palette.inkC : palette.ink2C.opacity(0.42))
-                        Circle()
-                            .fill(palette.accentC)
-                            .frame(width: active ? 3 : 0, height: active ? 3 : 0)
-                            .shadow(color: palette.accentC.opacity(0.9), radius: active ? 5 : 0)
-                    }
+        HStack(spacing: 7) {
+            ForEach(0..<count, id: \.self) { i in
+                let on = i == index
+                Capsule()
+                    .fill(on ? palette.accentC : palette.ink2C.opacity(0.28))
+                    .frame(width: on ? 18 : 7, height: 1.6)
+                    .shadow(color: palette.accentC.opacity(on ? 0.8 : 0), radius: 5)
+                    .frame(height: 22)
                     .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                    .onTapGesture { onPick(i) }
+                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: index)
             }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 22)
-        .padding(.top, 4)
-        .padding(.bottom, 2)
-    }
-
-    private func isActive(_ r: SFRoute) -> Bool {
-        switch (route, r) {
-        case (.home, .home), (.search, .search), (.library, .library), (.me, .me): return true
-        case (.playlist, .library): return true
-        default: return false
         }
     }
 }

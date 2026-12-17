@@ -27,16 +27,18 @@ struct SFHomeView: View {
     }
 
     private var dateLine: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "MMM d".uppercased()
-        return f.string(from: Date())
+        let now = Date()
+        let cal = Calendar.current
+        let m = cal.component(.month, from: now)
+        let d = cal.component(.day, from: now)
+        let months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"]
+        return "\(months[max(0, min(11, m - 1))]) \(d)"
     }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
-                SFNavRow(palette: palette, route: $route)
+                Color.clear.frame(height: 26)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(greeting)

@@ -9,6 +9,7 @@ final class SFStore: ObservableObject {
     @Published var sourceTotal = 1
 
     private var token = 0
+    private var auditioned = false
 
     /// 流式搜索：谁先回谁先上屏，用不着等最慢的那个源
     func run(_ raw: String) {
@@ -20,6 +21,7 @@ final class SFStore: ObservableObject {
         results = []
         running = true
         sourceDone = 0
+        auditioned = false
         Library.shared.recordSearch(kw)
 
         let sources = Library.shared.prefs.enabledSources
@@ -42,6 +44,11 @@ final class SFStore: ObservableObject {
                         acc.append(song)
                     }
                     self.results = acc
+                    // 搜索即试听：第一批结果到，原地就开播
+                    if !self.auditioned, !acc.isEmpty {
+                        self.auditioned = true
+                        MusicEngine.shared.play(acc, startAt: 0)
+                    }
                 }
             }
             guard let self else { return }
@@ -68,7 +75,7 @@ struct SFSearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SFNavRow(palette: palette, route: $route)
+            Color.clear.frame(height: 26)
 
             // 液态横线，没有输入框
             VStack(alignment: .leading, spacing: 0) {
@@ -146,8 +153,8 @@ struct SFSearchView: View {
                 if !lib.topSearchWords(10).isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("你最近找过").sfLabel(palette.ink2C, size: 9.5)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)],
-                                  alignment: .leading, spacing: 8) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 9)],
+                                  alignment: .leading, spacing: 9) {
                             ForEach(lib.topSearchWords(10), id: \.self) { w in
                                 bubble(w)
                             }
@@ -157,8 +164,8 @@ struct SFSearchView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("也可以试试").sfLabel(palette.ink2C, size: 9.5)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)],
-                              alignment: .leading, spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 9)],
+                              alignment: .leading, spacing: 9) {
                         ForEach(["深夜 爵士", "八九十年代 粤语", "钢琴 无人声", "雨天 民谣", "城市 电子"], id: \.self) { w in
                             bubble(w)
                         }
@@ -184,6 +191,8 @@ struct SFSearchView: View {
             Text(w)
                 .font(SFType.serif(13))
                 .tracking(1.2)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(palette.inkC.opacity(0.92))
                 .padding(.horizontal, 15)
                 .padding(.vertical, 9)
