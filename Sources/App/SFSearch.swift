@@ -258,7 +258,24 @@ struct SFSearchView: View {
 
                 ForEach(1..<max(1, store.results.count), id: \.self) { i in
                     let song = store.results[i]
-                    SFSongLine(song: song, palette: palette, index: i) {
+                    SFSongLine(song: song, palette: palette, index: i,
+                               active: engine.current?.dedupeKey == song.dedupeKey,
+                               scrub: { f in
+                                   let t = f * max(1, song.duration)
+                                   if engine.current?.dedupeKey == song.dedupeKey {
+                                       engine.seek(to: t)
+                                   } else {
+                                       engine.play([song], startAt: 0)
+                                       Task { @MainActor in
+                                           for _ in 0..<20 {
+                                               try? await Task.sleep(nanoseconds: 300_000_000)
+                                               if engine.current?.dedupeKey == song.dedupeKey,
+                                                  engine.duration > 1 { break }
+                                           }
+                                           engine.seek(to: t)
+                                       }
+                                   }
+                               }) {
                         engine.play(store.results, startAt: i)
                         withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
                             SFChrome.shared.playerOpen = true

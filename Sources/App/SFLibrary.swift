@@ -169,7 +169,8 @@ struct SFPlaylistView: View {
                     VStack(spacing: 0) {
                         ForEach(0..<album.songs.count, id: \.self) { i in
                             let song = album.songs[i]
-                            SFSongLine(song: song, palette: palette, index: i) {
+                            SFSongLine(song: song, palette: palette, index: i,
+                                       active: engine.current?.dedupeKey == song.dedupeKey) {
                                 engine.play(album.songs, startAt: i)
                                 withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
                                     SFChrome.shared.playerOpen = true

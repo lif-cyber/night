@@ -96,6 +96,60 @@ struct SFFingerprint: View {
     }
 }
 
+/// 光谱指纹：一条能拖的能量条。横着扫一遍，就是在歌里走一遍。
+/// （没有真实音频分析，形态由歌名散列决定 —— 只负责「看得出形状」，拖动负责跳到那个位置。）
+struct SFSpectralBar: View {
+    var song: Song
+    var palette: SFPalette
+    var width: CGFloat = 62
+    var onSeek: ((Double) -> Void)? = nil
+
+    @State private var dragX: CGFloat? = nil
+
+    private var seed: Double {
+        Double(abs(song.name.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }))
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            HStack(alignment: .center, spacing: 1.5) {
+                ForEach(0..<22, id: \.self) { i in
+                    let h = 2.0 + abs(sin(Double(i) * 0.9 + seed * 0.017)) * 13.0
+                    let f = dragX.map { $0 / max(1, width) }
+                    let passed = f.map { Double(i) / 22.0 <= $0 } ?? false
+                    Capsule()
+                        .fill(passed ? palette.accentC : palette.accentC.opacity(0.30))
+                        .frame(width: 1.3, height: h)
+                }
+            }
+            .frame(width: width, alignment: .leading)
+
+            if let x = dragX {
+                Rectangle()
+                    .fill(Color.white.opacity(0.65))
+                    .frame(width: 1, height: 16)
+                    .offset(x: x)
+                Text(SFTime.mmss(Double(x / max(1, width)) * max(1, song.duration)))
+                    .font(SFType.mono(8))
+                    .foregroundStyle(palette.inkC)
+                    .offset(x: min(x, width - 26), y: -14)
+            }
+        }
+        .frame(width: width, height: 16)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { v in dragX = max(0, min(width, v.location.x)) }
+                .onEnded { v in
+                    let f = max(0, min(1, v.location.x / max(1, width)))
+                    dragX = nil
+                    onSeek?(f)
+                }
+        )
+        .animation(.easeOut(duration: 0.2), value: dragX)
+    }
+}
+
 /// 液态进度条：一条极细的线，前面带一点拖尾光；拖的时候才出现珠子
 struct SFLiquidProgress: View {
     var value: Double

@@ -26,6 +26,20 @@ struct SFHomeView: View {
         }
     }
 
+    /// 今日声场的种子词：按时段取，白天不推深夜的歌
+    private var todaySeed: String {
+        let h = Calendar.current.component(.hour, from: Date())
+        switch h {
+        case 0..<5: return "深夜 安静 华语"
+        case 5..<9: return "清晨 民谣"
+        case 9..<12: return "上午 轻音乐"
+        case 12..<14: return "午后 慵懒"
+        case 14..<18: return "下午 独立"
+        case 18..<21: return "傍晚 城市"
+        default: return "夜里 安静 华语"
+        }
+    }
+
     private var dateLine: String {
         let now = Date()
         let cal = Calendar.current
@@ -94,10 +108,12 @@ struct SFHomeView: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if engine.current != nil {
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                        withAnimation(.spring(response: .42, dampingFraction: 0.86)) {
                             SFChrome.shared.playerOpen = true
                         }
                     } else {
+                        // 今日声场：点进去直接开播（搜完第一批就自动放）
+                        store.run(todaySeed)
                         withAnimation { route = .search }
                     }
                 }
@@ -137,7 +153,8 @@ struct SFHomeView: View {
 
                         ForEach(0..<min(6, lib.recent.count), id: \.self) { i in
                             let song = lib.recent[i]
-                            SFSongLine(song: song, palette: palette, index: i) {
+                            SFSongLine(song: song, palette: palette, index: i,
+                                       active: engine.current?.dedupeKey == song.dedupeKey) {
                                 engine.play(lib.recent, startAt: i)
                                 withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
                                     SFChrome.shared.playerOpen = true
@@ -170,6 +187,9 @@ struct SFSongLine: View {
     var palette: SFPalette
     var index: Int? = nil
     var showIndex: Bool = true
+    var active: Bool = false
+    /// 搜索结果行用可拖的光谱条，普通列表用静态指纹
+    var scrub: ((Double) -> Void)? = nil
     var action: () -> Void
 
     var body: some View {
@@ -181,11 +201,21 @@ struct SFSongLine: View {
                         .foregroundStyle(palette.ink2C.opacity(0.6))
                         .frame(width: 20, alignment: .leading)
                 }
-                SFFingerprint(seed: song.name, color: palette.accentC)
+                if active {
+                    Circle()
+                        .fill(palette.accentC)
+                        .frame(width: 3.5, height: 3.5)
+                        .shadow(color: palette.accentC, radius: 6)
+                }
+                if let scrub {
+                    SFSpectralBar(song: song, palette: palette, onSeek: scrub)
+                } else {
+                    SFFingerprint(seed: song.name, color: palette.accentC)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(song.name)
                         .font(SFType.serif(14.5))
-                        .foregroundStyle(palette.inkC)
+                        .foregroundStyle(active ? palette.accentC : palette.inkC)
                         .lineLimit(1)
                     Text(song.artist.isEmpty ? "未知" : song.artist)
                         .font(SFType.sans(10.5))
