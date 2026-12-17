@@ -253,6 +253,7 @@ struct SFNebulaBubble: View {
 
 struct SFRainbowSpectrum: View {
     var song: Song
+    var palette: SFPalette? = nil
     var width: CGFloat = 92
     var onSeek: ((Double) -> Void)? = nil
     @State private var scrub: Double? = nil
