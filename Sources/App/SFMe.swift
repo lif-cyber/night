@@ -189,7 +189,7 @@ struct SFMeView: View {
                         lib.flush()
                         SFHaptic.soft()
                     }
-                    navRow("版本", detail: "NIGHT 1.5.1") { }
+                    navRow("版本", detail: "NIGHT 1.5.2") { }
                 }
                 .padding(.horizontal, 26)
                 .padding(.top, 26)

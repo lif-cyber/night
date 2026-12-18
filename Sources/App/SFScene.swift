@@ -214,16 +214,7 @@ struct SFCapsule: View {
         .padding(.leading, 8)
         .padding(.trailing, 10)
         .padding(.vertical, 7)
-        .background {
-            ZStack {
-                Capsule(style: .continuous).fill(.ultraThinMaterial)
-                Capsule(style: .continuous).fill(palette.bgTop.opacity(palette.isLight ? 0.30 : 0.55))
-                RadialGradient(colors: [palette.accentC.opacity(0.16), .clear],
-                               center: UnitPoint(x: 0.10, y: 0.5),
-                               startRadius: 2, endRadius: 120)
-                    .clipShape(Capsule(style: .continuous))
-            }
-        }
+        .nightGlass(tint: palette.accentC.opacity(0.10))
         .overlay(alignment: .top) {
             Capsule(style: .continuous)
                 .strokeBorder(
@@ -231,31 +222,6 @@ struct SFCapsule: View {
                                    startPoint: .top, endPoint: .bottom),
                     lineWidth: 0.6)
                 .mask(Capsule(style: .continuous).padding(.bottom, 1))
-        }
-        .overlay(alignment: .bottomLeading) {
-            GeometryReader { geo in
-                let w = geo.size.width
-                let f = max(0, min(1, engine.progress))
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.05)).frame(height: 1)
-                    Capsule()
-                        .fill(LinearGradient(colors: [palette.accentC.opacity(0.0),
-                                                      palette.accentC.opacity(0.8),
-                                                      palette.accent2C.opacity(0.95)],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(0, w * f), height: 1)
-                        .shadow(color: palette.accentC.opacity(0.8), radius: 5)
-                    Circle()
-                        .fill(Color.white.opacity(0.95))
-                        .frame(width: 2.4, height: 2.4)
-                        .shadow(color: palette.accentC, radius: 4)
-                        .offset(x: max(0, w * f - 1.2))
-                }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-            .padding(.horizontal, 30)
-            .padding(.bottom, 1.5)
-            .allowsHitTesting(false)
         }
         .overlay(Capsule(style: .continuous).strokeBorder(palette.glassStroke.opacity(0.8), lineWidth: 0.55))
         .shadow(color: .black.opacity(palette.isLight ? 0.12 : 0.55), radius: 26, y: 12)

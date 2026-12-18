@@ -14,7 +14,10 @@ struct SFHomeView: View {
     @ObservedObject private var engine = MusicEngine.shared
 
     private var liveAccent: Color {
-        if let v = UInt32(engine.accentHex, radix: 16) { return Color(hex: v) }
+        // 封面取色常常发灰发脏，只借 25%，主色仍走当前光主题
+        if let v = UInt32(engine.accentHex, radix: 16) {
+            return SFColor.blend(palette.accentC, Color(hex: v), t: 0.25)
+        }
         return palette.accentC
     }
 

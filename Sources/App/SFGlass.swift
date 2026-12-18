@@ -38,6 +38,7 @@ struct SFGlassOrb: View {
                                    startRadius: 1, endRadius: size * 0.62)
                 )
                 .frame(width: size, height: size)
+                .overlay { orbMesh.clipShape(Circle()) }
                 .overlay(
                     // 专辑封面：裁成圆形填满球体，再压暗、叠一层玻璃色
                     Group {
@@ -85,12 +86,12 @@ struct SFGlassOrb: View {
                             .frame(width: size * 0.56, height: size * 0.86)
                             .rotationEffect(.degrees(8))
                             .blur(radius: size * 0.055)
-                        // 中心核
+                        // 中心核：小而亮，不是一大团白雾
                         Circle()
-                            .fill(RadialGradient(colors: [Color.white.opacity(cover == nil ? 0.55 : 0.22), .clear],
-                                                 center: .center, startRadius: 0, endRadius: size * 0.16))
-                            .frame(width: size * 0.34, height: size * 0.34)
-                            .blur(radius: size * 0.02)
+                            .fill(RadialGradient(colors: [Color.white.opacity(cover == nil ? 0.40 : 0.18), .clear],
+                                                 center: .center, startRadius: 0, endRadius: size * 0.10))
+                            .frame(width: size * 0.20, height: size * 0.20)
+                            .blur(radius: size * 0.015)
                     }
                     .blendMode(.plusLighter)
                     .clipShape(Circle())
@@ -129,6 +130,32 @@ struct SFGlassOrb: View {
                 .shadow(color: .black.opacity(0.55), radius: size * 0.10, y: size * 0.05)
         }
         .frame(width: size * 1.2, height: size * 1.2)
+    }
+
+    /// 球内星云：iOS 18+ 用网格渐变做多色流动，旧系统退回径向渐变
+    @ViewBuilder private var orbMesh: some View {
+        if #available(iOS 18.0, *) {
+            let edge = Color(red: 0.012, green: 0.018, blue: 0.035)
+            let warm = SFColor.blend(a, Color(red: 1.0, green: 0.86, blue: 0.62), t: 0.45)
+            MeshGradient(
+                width: 3, height: 3,
+                points: [
+                    .init(0, 0), .init(0.5, 0), .init(1, 0),
+                    .init(0, 0.5), .init(0.5, 0.46), .init(1, 0.5),
+                    .init(0, 1), .init(0.5, 1), .init(1, 1)
+                ],
+                colors: [
+                    edge, b.opacity(0.55), a.opacity(0.50),
+                    b.opacity(0.50), warm.opacity(0.85), a.opacity(0.55),
+                    Color.black.opacity(0.9), b.opacity(0.34), edge
+                ]
+            )
+            .blur(radius: size * 0.012)
+        } else {
+            RadialGradient(colors: [a.opacity(0.6), b.opacity(0.32), Color.black.opacity(0.85)],
+                           center: UnitPoint(x: 0.40, y: 0.34),
+                           startRadius: 1, endRadius: size * 0.62)
+        }
     }
 
     private func orbitRing(size: CGFloat, scale: CGFloat, tilt: Double, opacity: Double) -> some View {
@@ -248,20 +275,21 @@ struct SFNebulaBubble: View {
                 .foregroundStyle(palette.inkC.opacity(0.95))
                 .padding(.horizontal, wide ? 30 : 24)
                 .padding(.vertical, wide ? 18 : 15)
-                .background {
+                .nightGlass(cornerRadius: 30, tint: palette.accentC.opacity(0.10))
+                .overlay {
                     ZStack {
-                        Capsule().fill(.ultraThinMaterial).opacity(0.35)
                         Capsule().fill(
-                            RadialGradient(colors: [palette.accentC.opacity(0.16),
+                            RadialGradient(colors: [palette.accentC.opacity(0.18),
                                                     palette.accent2C.opacity(0.10),
                                                     .clear],
                                            center: UnitPoint(x: 0.35, y: 0.4),
                                            startRadius: 2, endRadius: 120))
                         Capsule()
-                            .fill(RadialGradient(colors: [Color.white.opacity(0.10), .clear],
+                            .fill(RadialGradient(colors: [Color.white.opacity(0.12), .clear],
                                                  center: UnitPoint(x: 0.7, y: 0.7),
                                                  startRadius: 1, endRadius: 90))
                     }
+                    .clipShape(Capsule())
                 }
                 .overlay(
                     Capsule().strokeBorder(

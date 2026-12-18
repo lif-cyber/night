@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 声场 · 主题
 //
@@ -92,15 +93,28 @@ final class SFChrome: ObservableObject {
 // 英文与数字走 Avenir Next Ultra Light，字距拉开，像仪表盘。
 
 enum SFType {
-    /// 中文标题：细宋
+    /// 内嵌的思源宋体（PostScript 名）。动态歌名也不会缺字。
+    private static let bundledSerif = "NotoSerifSC-Light"
+
+    /// iOS 自带但可能按需下载的宋体，作为第二道回退
+    private static let systemSerifCandidates = [
+        "STSongti-SC-Light", "STSongti-SC-Regular",
+        "SongtiSC-Light", "SongtiSC-Regular"
+    ]
+
+    private static let resolvedSerif: String? = {
+        if UIFont(name: bundledSerif, size: 12) != nil { return bundledSerif }
+        for n in systemSerifCandidates where UIFont(name: n, size: 12) != nil { return n }
+        return nil
+    }()
+
+    /// 中文标题：细宋。所有字重都用同一支细宋，靠透明度/字号拉开层次。
     static func serif(_ size: CGFloat, _ weight: Font.Weight = .light) -> Font {
-        let name: String
-        switch weight {
-        case .ultraLight, .thin, .light: name = "STSongti-SC-Light"
-        case .medium: name = "STSongti-SC-Regular"
-        default: name = "STSongti-SC-Regular"
+        if let name = resolvedSerif {
+            return .custom(name, size: size)
         }
-        return .custom(name, size: size)
+        // 最后兜底：系统 serif（中文可能回退黑体，但不至于崩）
+        return .system(size: size, weight: .light, design: .serif)
     }
 
     /// 中文正文：细黑（苹方超细），不用 Regular，Regular 在暗底上会糊成一团灰
@@ -128,7 +142,45 @@ enum SFType {
     }
 }
 
+enum SFColor {
+    /// 跨版本颜色混合（t=0 取 a，t=1 取 b）
+    static func blend(_ a: Color, _ b: Color, t: CGFloat) -> Color {
+        let ua = UIColor(a), ub = UIColor(b)
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        ua.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        ub.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        let k = max(0, min(1, t))
+        return Color(red: Double(r1 + (r2 - r1) * k),
+                     green: Double(g1 + (g2 - g1) * k),
+                     blue: Double(b1 + (b2 - b1) * k),
+                     opacity: Double(a1 + (a2 - a1) * k))
+    }
+}
+
 extension View {
+    /// 液态玻璃：iOS 26 用系统 Liquid Glass，旧系统降级为材质+描边。
+    /// 只负责「底」，高光/描边可继续用 overlay 叠加。
+    @ViewBuilder
+    func nightGlass(cornerRadius: CGFloat = 999,
+                    tint: Color = Color.white.opacity(0.06)) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(
+                Glass.regular.tint(tint).interactive(),
+                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            )
+        } else {
+            self.background {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(tint)
+                    )
+            }
+        }
+    }
+
     /// 拉开字距的极小号标签，例如「S E A R C H」
     func sfLabel(_ color: Color, size: CGFloat = 10) -> some View {
         self.font(SFType.mono(size))

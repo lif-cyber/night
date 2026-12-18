@@ -264,9 +264,10 @@ struct SFPlaylistView: View {
                     withAnimation(.easeInOut(duration: 0.25)) { route = .library }
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .ultraLight))
-                        .foregroundStyle(palette.ink2C)
-                        .frame(width: 40, height: 36)
+                        .font(.system(size: 16, weight: .light))
+                        .foregroundStyle(palette.inkC.opacity(0.85))
+                        .frame(width: 44, height: 40)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 Spacer()
@@ -277,30 +278,57 @@ struct SFPlaylistView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     if let album {
-                        // 星云雾封面：没有边框，就是一团云
+                        // 星云雾封面：没有边框，就是一团云，底部化进背景
                         ZStack {
-                            Circle()
-                                .fill(RadialGradient(colors: [album.b.opacity(0.55),
-                                                              album.a.opacity(0.30),
-                                                              .clear],
-                                                     center: UnitPoint(x: 0.5, y: 0.46),
-                                                     startRadius: 0, endRadius: 250))
-                                .frame(width: 520, height: 520)
-                                .blur(radius: 30)
-                                .blendMode(.plusLighter)
+                            ZStack {
+                                if #available(iOS 18.0, *) {
+                                    MeshGradient(
+                                        width: 3, height: 3,
+                                        points: [
+                                            .init(0, 0), .init(0.5, 0), .init(1, 0),
+                                            .init(0, 0.5), .init(0.5, 0.42), .init(1, 0.5),
+                                            .init(0, 1), .init(0.5, 1), .init(1, 1)
+                                        ],
+                                        colors: [
+                                            Color.black, album.b.opacity(0.5), Color.black,
+                                            album.a.opacity(0.34), album.b.opacity(0.55), album.a.opacity(0.30),
+                                            Color.black, album.b.opacity(0.22), Color.black
+                                        ]
+                                    )
+                                    .blur(radius: 26)
+                                }
+                                Circle()
+                                    .fill(RadialGradient(colors: [album.b.opacity(0.5),
+                                                                  album.a.opacity(0.28),
+                                                                  .clear],
+                                                         center: UnitPoint(x: 0.5, y: 0.46),
+                                                         startRadius: 0, endRadius: 240))
+                                    .frame(width: 520, height: 420)
+                                    .blur(radius: 34)
+                                    .blendMode(.plusLighter)
+                            }
+                            .frame(height: 300)
+                            .mask(
+                                LinearGradient(stops: [.init(color: .black, location: 0),
+                                                       .init(color: .black, location: 0.62),
+                                                       .init(color: .clear, location: 1)],
+                                               startPoint: .top, endPoint: .bottom)
+                            )
+
                             VStack(spacing: 12) {
                                 Text(album.title)
-                                    .font(SFType.serif(38))
-                                    .tracking(4.0)
+                                    .font(SFType.serif(40))
+                                    .tracking(5.0)
                                     .foregroundStyle(palette.inkC)
                                     .multilineTextAlignment(.center)
+                                    .shadow(color: .black.opacity(0.5), radius: 12)
                                 Text("\(album.sub) · \(album.songs.count) 首")
                                     .font(SFType.sans(10.5, .ultraLight))
                                     .tracking(3.0)
                                     .foregroundStyle(palette.ink2C.opacity(0.85))
                             }
                         }
-                        .frame(height: 300)
+                        .frame(height: 280)
                         .frame(maxWidth: .infinity)
 
                         VStack(spacing: 0) {
@@ -341,10 +369,8 @@ struct SFPlaylistView: View {
                             }
                             .foregroundStyle(palette.inkC)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 17)
-                            .background {
-                                Capsule().fill(.ultraThinMaterial).overlay(Capsule().fill(palette.glassFill))
-                            }
+                            .padding(.vertical, 18)
+                            .nightGlass(tint: album.a.opacity(0.14))
                             .overlay(
                                 Capsule().strokeBorder(
                                     LinearGradient(colors: [Color.white.opacity(0.45),
