@@ -255,4 +255,5 @@ private struct SFMetalOrbRepresentable: UIViewRepresentable {
             return float4(col, alpha);
         }
         """#
+    }
 }
