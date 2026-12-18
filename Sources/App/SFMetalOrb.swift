@@ -23,6 +23,13 @@ struct SFMetalOrb: View {
                 orbit(scale: 1.22, tilt: 74, opacity: 0.5)
                 orbit(scale: 1.42, tilt: 66, opacity: 0.28)
             }
+            // Metal 不可用或着色器编译失败时的渐变兜底；正常时被不透明球体完全盖住
+            Circle()
+                .fill(RadialGradient(colors: [
+                    a.opacity(0.95), b.opacity(0.75), Color.black.opacity(0.85)
+                ], center: UnitPoint(x: 0.38, y: 0.32), startRadius: 4, endRadius: diameter * 0.62))
+                .overlay(Circle().stroke(.white.opacity(0.22), lineWidth: 1))
+                .frame(width: diameter, height: diameter)
             SFMetalOrbRepresentable(a: a, b: b, level: level)
         }
         .frame(width: diameter * 1.34, height: diameter * 1.34)
