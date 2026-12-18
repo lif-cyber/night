@@ -16,7 +16,7 @@ struct SFHomeView: View {
     private var liveAccent: Color {
         // 封面取色常常发灰发脏，只借 25%，主色仍走当前光主题
         if let v = UInt32(engine.accentHex, radix: 16) {
-            return SFColor.blend(palette.accentC, Color(hex: v), t: 0.25)
+            return SFColor.blend(palette.accentC, Color(hex: v), t: 0.10)
         }
         return palette.accentC
     }

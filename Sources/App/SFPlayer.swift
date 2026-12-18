@@ -13,7 +13,7 @@ struct SFPlayerView: View {
     @State private var showControls = false
 
     private var liveAccent: Color {
-        if let v = UInt32(engine.accentHex, radix: 16) { return Color(hex: v) }
+        if let v = UInt32(engine.accentHex, radix: 16) { return SFColor.blend(palette.accentC, Color(hex: v), t: 0.12) }
         return palette.accentC
     }
 

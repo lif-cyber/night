@@ -38,14 +38,29 @@ struct SFMetalOrb: View {
     }
 
     private func orbit(scale: CGFloat, tilt: Double, opacity: Double) -> some View {
-        Ellipse()
-            .stroke(
-                LinearGradient(colors: [.clear, .white.opacity(0.5 * opacity),
-                                        a.opacity(0.35 * opacity), .clear],
-                               startPoint: .leading, endPoint: .trailing),
-                lineWidth: 0.9)
-            .frame(width: diameter * scale, height: diameter * scale * 0.42)
-            .rotation3DEffect(.degrees(tilt), axis: (x: 1, y: 0, z: 0), perspective: 0.35)
+        let rw = diameter * scale
+        let rh = diameter * scale * 0.42
+        return ZStack {
+            Ellipse()
+                .stroke(
+                    LinearGradient(colors: [.clear, .white.opacity(0.55 * opacity),
+                                            a.opacity(0.45 * opacity),
+                                            b.opacity(0.35 * opacity), .clear],
+                                   startPoint: .leading, endPoint: .trailing),
+                    lineWidth: 1.0)
+            Circle()
+                .fill(Color.white)
+                .frame(width: 3.2, height: 3.2)
+                .shadow(color: a, radius: 6)
+                .offset(x: rw * 0.5, y: 0)
+            Circle()
+                .fill(Color(hex: 0xFFE3B0))
+                .frame(width: 2.4, height: 2.4)
+                .shadow(color: Color(hex: 0xFFD28A), radius: 5)
+                .offset(x: -rw * 0.42, y: rh * 0.32)
+        }
+        .frame(width: rw, height: rh)
+        .rotation3DEffect(.degrees(tilt), axis: (x: 1, y: 0, z: 0), perspective: 0.35)
     }
 }
 
@@ -201,65 +216,88 @@ private struct SFMetalOrbRepresentable: UIViewRepresentable {
             float2 q = in.uv * 2.0 - 1.0;
             const float R = 0.74;
             float r = length(q);
-            float t = u.time * 0.05;
+            float t = u.time * 0.035;
 
-            // 球外：一层很柔的辉光
+            // 球外柔辉光
             if (r > R) {
-                float g = 1.0 - smoothstep(R, 1.18, r);
-                float3 glow = mix(u.cb, u.ca, 0.5) * g * 0.35;
-                return float4(glow, g * 0.30);
+                float g = 1.0 - smoothstep(R, 1.20, r);
+                float3 glow = mix(u.cb, u.ca, 0.5) * g * 0.30;
+                return float4(glow, g * 0.26);
             }
 
             float z = sqrt(max(0.0, R*R - r*r)) / R;
             float3 n = normalize(float3(q / R, z));
+            float ang = atan2(q.y, q.x);
+            float radial = clamp(r / R, 0.0, 1.0);
+            float innerMask = 1.0 - smoothstep(0.70, 1.0, radial);
 
-            // 域扭曲星云
-            float2 p = q * 2.1;
+            // 域扭曲流场：参考图是细丝絮，不是大块大陆云
+            float2 p = q * 2.35;
             float2 warp = float2(fbm(p + float2(0.0, t)),
-                                 fbm(p + float2(5.2, 1.3) - t));
-            float base = fbm(p + 2.1*warp + t*0.6);
-            float filaments = ridged(p*1.7 + warp*1.9 - t*0.8);
-            float veins = smoothstep(0.55, 1.0, filaments);
+                                 fbm(p + float2(4.7, 1.3) - t));
+            float n1 = fbm(p + 1.8*warp + t*0.5);
+            float ridge1 = pow(1.0 - abs(2.0*fbm(p*1.35 + warp*1.6 - t*0.4) - 1.0), 5.0);
+            float ridge2 = pow(1.0 - abs(2.0*fbm(p*2.60 - warp + t*0.3) - 1.0), 9.0);
+            float silkMask = smoothstep(0.25, 0.78, n1) * innerMask;
+            float veins = (ridge1*0.65 + ridge2*0.45) * silkMask;
 
-            // 配色：深底 -> 主题双色 -> 暖核
-            float3 deep = float3(0.012, 0.020, 0.045);
-            float3 col = mix(deep, u.cb*0.55, smoothstep(0.25, 0.85, base));
-            col = mix(col, u.ca*0.85, smoothstep(0.45, 0.95, base) * 0.7);
-            float warm = 1.0 - smoothstep(0.15, 0.72, length(q - float2(0.10,-0.05)));
-            col += float3(1.0, 0.82, 0.55) * warm * 0.55;
-            col += mix(u.ca, float3(0.85,0.95,1.0), 0.4) * veins * 0.55;
+            // 主题色只染一部分，始终保留玻璃本身的青蓝/紫
+            float3 coolC = float3(0.38, 0.86, 1.0);
+            float3 coolV = float3(0.58, 0.48, 1.0);
+            float3 ca = mix(coolC, u.ca, 0.38);
+            float3 cb = mix(coolV, u.cb, 0.42);
 
-            // 底部压暗，做出球体厚度
-            col *= 0.72 + 0.28 * smoothstep(-0.9, 0.5, q.y);
+            float3 col = mix(float3(0.012, 0.022, 0.052), cb*0.30,
+                             smoothstep(0.0, 0.95, radial));
+            col += mix(cb, ca, n1) * 0.15 * innerMask;
+            col += mix(ca, float3(0.82, 0.96, 1.0), 0.35) * veins * 1.25;
 
-            // 菲涅尔边缘光（上亮下暗，带一点暖边）
-            float fres = pow(1.0 - z, 2.6);
-            float topLight = smoothstep(-0.9, 0.8, n.y*0.7 - n.x*0.2);
-            float3 rim = mix(u.cb, float3(0.85,0.97,1.0), topLight);
-            rim = mix(rim, float3(1.0,0.80,0.55), smoothstep(0.2,0.9, q.x*0.8 - q.y*0.4)*0.35);
-            col += rim * fres * (0.55 + 0.5*topLight);
+            // 很小的暖核，避免整片发棕
+            float cd = length(q - float2(0.12, -0.03));
+            col += float3(1.0, 0.80, 0.52) * exp(-cd*cd*46.0) * 0.42;
 
-            // 左上主镜面高光（小而锐）+ 大片柔光
-            float3 L = normalize(float3(-0.45, 0.62, 0.75));
-            float3 H = normalize(L + float3(0,0,1));
-            float spec = pow(max(dot(n,H),0.0), 90.0);
-            float broad = pow(max(dot(n,H),0.0), 10.0) * 0.18;
-            float2 hp = q - float2(-0.30, 0.34);
-            hp.x *= 1.7;
-            float soft = 1.0 - smoothstep(0.0, 0.34, length(hp));
-            col += float3(1.0) * (spec*1.4 + broad + soft*0.32);
+            // 球体下部压暗
+            col *= 0.70 + 0.30 * smoothstep(-0.9, 0.55, q.y);
 
-            // 右下一点环境反光
-            float2 bp = q - float2(0.34, -0.38);
-            bp.y *= 2.2;
-            col += u.ca * (1.0 - smoothstep(0.0, 0.22, length(bp))) * 0.22;
+            // 虹彩菲涅尔边缘
+            float fres = pow(1.0 - z, 2.4);
+            float3 irid = 0.5 + 0.5*cos(ang*1.7 + fres*4.0 + float3(0.0, 2.1, 4.2));
+            float3 rim = mix(float3(0.55, 0.84, 1.0), irid, 0.22);
+            col += rim * fres * (0.72 + 0.35*smoothstep(-0.8, 0.8, n.y));
 
-            // 玻璃边缘亮线
-            float edge = smoothstep(R-0.012, R, r);
-            col += float3(0.8,0.92,1.0) * edge * 0.5;
+            // 左上柔光箱反射：大柔光 + 小核心，用指数衰减避免硬白斑
+            float2 hp = q - float2(-0.28, 0.34);
+            hp.x *= 1.7; hp.y *= 0.85;
+            float hd = dot(hp, hp);
+            col += float3(1.0) * exp(-hd*9.0) * 0.20;
+            col += float3(1.0) * exp(-hd*38.0) * 0.38;
 
-            float alpha = 1.0;
-            return float4(col, alpha);
+            // 右下环境反光
+            float2 bp = q - float2(0.30, -0.40);
+            bp.x *= 2.4;
+            col += ca * exp(-dot(bp,bp)*16.0) * 0.15;
+
+            // 零星小气泡的亮边
+            float2 gp = q * 5.5;
+            float2 gid = floor(gp);
+            float2 gf = fract(gp);
+            float gr = hash21(gid);
+            if (gr > 0.70) {
+                float2 dc = float2(hash21(gid + 1.7), hash21(gid + 3.1));
+                float dd = length(gf - dc);
+                float ring = 1.0 - smoothstep(0.0, 0.018, abs(dd - 0.085));
+                col += float3(0.80, 0.95, 1.0) * ring * 0.26 * innerMask;
+            }
+
+            // 锐利玻璃口沿
+            col += float3(0.75, 0.92, 1.0) * smoothstep(R-0.014, R, r) * 0.55;
+
+            // ACES 风格压缩，防止高光死白
+            col *= 1.12;
+            col = clamp((col*(2.51*col + 0.03)) /
+                        (col*(2.43*col + 0.59) + 0.14), 0.0, 1.0);
+            col = pow(col, float3(1.0/2.2));
+            return float4(col, 1.0);
         }
         """#
     }

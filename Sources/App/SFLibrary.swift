@@ -214,35 +214,73 @@ struct SFLibraryView: View {
         Canvas { ctx, sz in
             var c = ctx
             let center = CGPoint(x: sz.width / 2, y: sz.height * 0.46)
+            let maxR = min(sz.width * 0.47, 224)
             c.blendMode = .plusLighter
-            for k in 0..<7 {
-                let r = min(sz.width * 0.44, 210) * (1.02 + Double(k) * 0.035)
-                let rect = CGRect(x: center.x - r, y: center.y - r * 0.30,
-                                  width: r * 2, height: r * 2 * 0.42)
-                var p = Path()
-                p.addEllipse(in: rect)
-                c.stroke(p,
+
+            // 多层椭圆光轨：先宽辉光，再细亮芯
+            for k in 0..<11 {
+                let f = 0.82 + Double(k) * 0.035
+                let r = maxR * f
+                let ry = r * 0.42
+                let rect = CGRect(x: center.x - r, y: center.y - ry, width: r*2, height: ry*2)
+                let alpha = 0.05 + Double(10-k) * 0.014
+                var path = Path()
+                path.addEllipse(in: rect)
+                c.stroke(path,
                          with: .linearGradient(
-                            Gradient(colors: [Color.clear,
-                                              palette.accentC.opacity(0.05 + Double(6 - k) * 0.012),
-                                              Color.white.opacity(0.05),
-                                              palette.accent2C.opacity(0.04),
-                                              Color.clear]),
+                            Gradient(colors: [.clear,
+                                              palette.accentC.opacity(alpha),
+                                              Color.white.opacity(alpha*1.15),
+                                              palette.accent2C.opacity(alpha*0.9),
+                                              .clear]),
                             startPoint: CGPoint(x: rect.minX, y: rect.midY),
                             endPoint: CGPoint(x: rect.maxX, y: rect.midY)),
-                         lineWidth: k == 0 ? 2.2 : 0.7)
+                         lineWidth: k % 3 == 0 ? 2.4 : 0.9)
+                if k % 3 == 0 {
+                    c.stroke(path,
+                             with: .color(palette.accentC.opacity(0.05)),
+                             lineWidth: 7)
+                }
             }
-            // 带上的小光尘
-            for i in 0..<60 {
-                let a = Double(i) * 0.42
-                let r = min(sz.width * 0.44, 210) * (1.0 + Double(i % 5) * 0.03)
-                let p = CGPoint(x: center.x + cos(a) * r, y: center.y + sin(a) * r * 0.42)
-                let s = 0.6 + Double(i % 3) * 0.5
+
+            // 一条从内向外旋出的主光带，打破同心椭圆的呆板
+            var spiral = Path()
+            let turns = 2.35
+            let steps = 220
+            for i in 0...steps {
+                let f = Double(i) / Double(steps)
+                let a = -0.6 + f * turns * 2 * .pi
+                let r = 34 + f * maxR * 0.92
+                let pt = CGPoint(x: center.x + cos(a)*r,
+                                 y: center.y + sin(a)*r*0.42)
+                if i == 0 { spiral.move(to: pt) } else { spiral.addLine(to: pt) }
+            }
+            c.stroke(spiral,
+                     with: .linearGradient(
+                        Gradient(colors: [palette.accentC.opacity(0.05),
+                                          Color.white.opacity(0.34),
+                                          palette.accent2C.opacity(0.22),
+                                          .clear]),
+                        startPoint: CGPoint(x: center.x-maxR, y: center.y),
+                        endPoint: CGPoint(x: center.x+maxR, y: center.y)),
+                     lineWidth: 1.5)
+            c.stroke(spiral, with: .color(palette.accentC.opacity(0.06)), lineWidth: 6)
+
+            // 光尘
+            for i in 0..<130 {
+                let a = Double(i) * 0.417 + Double(i%7) * 0.13
+                let r = maxR * (0.82 + Double(i % 11) * 0.018)
+                let p = CGPoint(x: center.x + cos(a)*r, y: center.y + sin(a)*r*0.42)
+                let s = 0.7 + Double(i % 4) * 0.55
+                let warm = i % 9 == 0
+                let col = warm ? Color(hex: 0xFFE0B0).opacity(0.5)
+                               : Color.white.opacity(0.16 + Double(i%5)*0.05)
                 c.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: s, height: s)),
-                       with: .color(Color.white.opacity(0.20)))
+                       with: .color(col))
             }
         }
     }
+
 }
 
 // MARK: - 歌单详情
