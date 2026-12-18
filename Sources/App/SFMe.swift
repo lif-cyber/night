@@ -201,7 +201,7 @@ struct SFMeView: View {
                     .foregroundStyle(palette.ink2C.opacity(0.5))
                     .frame(maxWidth: .infinity)
                     .padding(.top, 44)
-                    .padding(.bottom, 160)
+                    .padding(.bottom, 230)
             }
         }
         .sheet(isPresented: $showOffline) {

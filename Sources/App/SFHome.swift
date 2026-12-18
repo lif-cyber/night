@@ -88,10 +88,9 @@ struct SFHomeView: View {
 
                     // 声场球
                     ZStack {
-                        SFGlassOrb(a: liveAccent, b: palette.accent2C, size: 252)
-                            .scaleEffect(engine.isPlaying ? 1.0 : 0.985)
-                            .animation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true),
-                                       value: engine.isPlaying)
+                        SFMetalOrb(a: liveAccent, b: palette.accent2C,
+                                   level: engine.isPlaying ? 1.0 : 0.45,
+                                   diameter: 252, rings: true)
                         if engine.isLoading {
                             ProgressView().tint(palette.accentC).scaleEffect(0.7)
                         }
@@ -131,9 +130,8 @@ struct SFHomeView: View {
                                 withAnimation { route = .search }
                             } label: {
                                 VStack(spacing: 10) {
-                                    SFGlassOrb(a: Color(hex: m.3), b: Color(hex: m.4),
-                                               size: 72, rings: false, inner: 1.35)
-                                        .frame(width: 86, height: 86)
+                                    SFMetalOrb(a: Color(hex: m.3), b: Color(hex: m.4),
+                                               level: 0.8, diameter: 66)
                                     Text(m.0)
                                         .font(SFType.serif(11.5))
                                         .tracking(4.0)

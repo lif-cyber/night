@@ -217,7 +217,7 @@ struct SFSearchView: View {
                         }
                     } label: {
                         ZStack {
-                            SFGlassOrb(a: palette.accentC, b: palette.accent2C, size: 118)
+                            SFMetalOrb(a: palette.accentC, b: palette.accent2C, diameter: 112, rings: true)
                                 .frame(width: 190, height: 150)
                                 .offset(x: -78)
                             VStack(alignment: .leading, spacing: 7) {

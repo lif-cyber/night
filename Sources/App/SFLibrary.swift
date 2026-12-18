@@ -80,13 +80,13 @@ struct SFLibraryView: View {
 
                     // 唱片：沿着环摆开，近大远小
                     let n = max(1, albums.count)
-                    let baseR = min(w * 0.44, 210)
-                    let cy = h * 0.46
+                    let baseR = min(w * 0.40, 188)
+                    let cy = h * 0.44
                     ForEach(0..<n, id: \.self) { i in
                         let th = angle + Double(i) / Double(n) * 2 * .pi
                         let depth = sin(th)
                         let x = cos(th) * baseR
-                        let y = depth * baseR * 0.26
+                        let y = depth * baseR * 0.40
                         let scale = 0.62 + 0.38 * (depth + 1) / 2
                         let album = albums[i]
                         let coverURL: URL? = {
@@ -146,7 +146,7 @@ struct SFLibraryView: View {
                                 .tracking(2.4)
                                 .foregroundStyle(palette.ink2C.opacity(0.7))
                         }
-                        .offset(y: h * 0.32)
+                        .offset(y: h * 0.38)
                     }
                 }
                 .frame(width: w, height: h)
@@ -186,8 +186,8 @@ struct SFLibraryView: View {
 
     /// 反光台面：参考图底部那种光滑地面，光带在上面有一层朦胧倒影
     private func floorSurface(w: CGFloat, h: CGFloat) -> some View {
-        let baseR = min(w * 0.44, 210)
-        let floorY = h * 0.46 + baseR * 0.34
+        let baseR = min(w * 0.40, 188)
+        let floorY = h * 0.44 + baseR * 0.46
         return ZStack {
             Ellipse()
                 .fill(RadialGradient(colors: [palette.accentC.opacity(0.13),
@@ -218,7 +218,7 @@ struct SFLibraryView: View {
             for k in 0..<7 {
                 let r = min(sz.width * 0.44, 210) * (1.02 + Double(k) * 0.035)
                 let rect = CGRect(x: center.x - r, y: center.y - r * 0.30,
-                                  width: r * 2, height: r * 2 * 0.30)
+                                  width: r * 2, height: r * 2 * 0.42)
                 var p = Path()
                 p.addEllipse(in: rect)
                 c.stroke(p,
@@ -236,7 +236,7 @@ struct SFLibraryView: View {
             for i in 0..<60 {
                 let a = Double(i) * 0.42
                 let r = min(sz.width * 0.44, 210) * (1.0 + Double(i % 5) * 0.03)
-                let p = CGPoint(x: center.x + cos(a) * r, y: center.y + sin(a) * r * 0.30)
+                let p = CGPoint(x: center.x + cos(a) * r, y: center.y + sin(a) * r * 0.42)
                 let s = 0.6 + Double(i % 3) * 0.5
                 c.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: s, height: s)),
                        with: .color(Color.white.opacity(0.20)))

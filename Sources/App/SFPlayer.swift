@@ -94,9 +94,11 @@ struct SFPlayerView: View {
 
             Spacer(minLength: 0)
 
-            SFGlassOrb(a: liveAccent, b: palette.accent2C, size: 258)
+            SFMetalOrb(a: liveAccent, b: palette.accent2C,
+                       level: engine.isPlaying ? 1.0 : 0.5,
+                       diameter: 258, rings: true)
+                .frame(height: 330)
                 .animation(.easeInOut(duration: 0.9), value: engine.accentHex)
-                .frame(height: 320)
                 .onTapGesture {
                     withAnimation(.easeInOut(duration: 0.35)) { chrome.immersiveLyric = true }
                 }
